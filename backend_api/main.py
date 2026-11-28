@@ -1,3 +1,4 @@
+import os
 from pipeline import read_all_sites
 
 
@@ -34,10 +35,14 @@ def print_meeting_info(meetings):
     print(f"{len(meetings)} meetings: {with_pdfs} with PDFs, {dated} with a date, {timed} with a time, {located} with a location")
 
 def main():
-    # 1) Fetch every site's upcoming meetings, with missing info filled from their PDFs
+    # 1) Say once if the AI is off, since each PDF skips it quietly
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print("No ANTHROPIC_API_KEY set, so PDFs use manual extraction only\n")
+
+    # 2) Fetch every site's upcoming meetings, with missing info filled from their PDFs
     meetingsBySite = read_all_sites(siteUrls)
 
-    # 2) Print each site's meetings, or that it failed or had none
+    # 3) Print each site's meetings, or that it failed or had none
     for url, meetings in meetingsBySite.items():
         print(f"\n===== {url}")
         if meetings is None:

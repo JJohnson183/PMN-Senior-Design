@@ -24,6 +24,7 @@ class FakeMessages:
 
 # Make anthropic.Anthropic() build a fake client for this test only (pytest's monkeypatch undoes it after)
 def use_fake_claude(monkeypatch, reply):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-key")  # A key is set, so the call goes ahead
     messages = FakeMessages(reply)
     def make_client(**settings):  # Takes and ignores the real client's settings (timeout, retries)
         return SimpleNamespace(messages=messages)
@@ -96,6 +97,13 @@ def test_extract_with_ai_failed_call(monkeypatch):
 def test_extract_with_ai_refusal(monkeypatch):
     use_fake_claude(monkeypatch, SimpleNamespace(stop_reason="refusal", parsed_output=None))
     assert extract_with_ai("Agenda text", "test.pdf") is None
+
+# With no API key, Claude isn't called, so manual extraction takes over without an error per PDF
+def test_extract_with_ai_no_key(monkeypatch):
+    messages = use_fake_claude(monkeypatch, finished_reply(validFields))
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert extract_with_ai("Agenda text", "test.pdf") is None
+    assert messages.request is None
 
 # A PDF with no text (likely scanned) is skipped without calling Claude
 def test_extract_with_ai_no_text(monkeypatch):

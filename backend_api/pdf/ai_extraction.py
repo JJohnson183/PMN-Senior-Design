@@ -1,4 +1,5 @@
 import anthropic
+import os
 from datetime import datetime
 from pydantic import BaseModel, Field
 
@@ -66,7 +67,11 @@ def extract_with_ai(text, url):
         print(f"AI skipped {url} (no text), using manual extraction instead")
         return None
 
-    # 2) Send the pages to Claude and get the fields back
+    # 2) Skip the AI quietly when no key is set
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return None
+
+    # 3) Send the pages to Claude and get the fields back
     try:
         # Reads the key from the ANTHROPIC_API_KEY environment variable, waits 20 seconds at most and retries once
         client = anthropic.Anthropic(timeout=20, max_retries=1)
@@ -82,12 +87,12 @@ def extract_with_ai(text, url):
         print(f"AI couldn't read {url} ({e}), using manual extraction instead")
         return None
 
-    # 3) Stop if Claude refused or was cut off
+    # 4) Stop if Claude refused or was cut off
     if response.stop_reason != "end_turn" or response.parsed_output is None:
         print(f"AI couldn't read {url} (stopped: {response.stop_reason}), using manual extraction instead")
         return None
 
-    # 4) Check each field, naming any that fail
+    # 5) Check each field, naming any that fail
     info = check_fields(response.parsed_output)
     for name in info["rejected"]:
         print(f"AI {name} for {url} failed its check, using manual extraction instead")
