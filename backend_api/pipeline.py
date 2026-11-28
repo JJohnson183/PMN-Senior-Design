@@ -9,16 +9,16 @@ civicClerkCheck = "civicclerk.com"  # Check if the URL is from CivicClerk
 maxDaysAhead = 365  # Dates further out than this are typos (e.g. "2108" for "2018"), not real meetings
 uploadWindowDays = 30  # Undated PDFs uploaded longer ago than this are too old to be an upcoming agenda
 
+# True if the date is from today to maxDaysAhead out
+def in_date_range(day, today):
+    return today <= day <= today + timedelta(days=maxDaysAhead)
+
 #============================= Core Flow ====================================#
 # Pick the kind of fetcher a site needs from its URL (a plain web page unless it's CivicClerk)
 def pick_fetcher(url):
     if civicClerkCheck in url:
         return CivicClerkFetcher()
     return HtmlPageFetcher()
-
-# True if the date is from today to maxDaysAhead out
-def in_date_range(day, today):
-    return today <= day <= today + timedelta(days=maxDaysAhead)
 
 # Fill a meeting's missing date, location, time and summary from its first PDF (True if the PDF was read)
 def fill_missing_info(meeting):
@@ -33,14 +33,22 @@ def fill_missing_info(meeting):
         if uploaded and uploaded < date.today() - timedelta(days=uploadWindowDays):
             return False
 
-    # 3) Read the PDF and fill only the empty fields
-    info = pdf.meeting_info()
+    # 3) Read the PDF and extract info (a crash only loses this meeting's PDF info)
+    try:
+        info = pdf.meeting_info()
+    except Exception as error:
+        print(f"Error reading {pdf.url}: {error}")
+        info = None
     if info is None:
         return False
+
+    # 4) Fill in any missing info from the PDF
     meeting.date = meeting.date or info["date"]
     meeting.location = meeting.location or info["location"]
     meeting.time = meeting.time or info["time"]
     meeting.summary = meeting.summary or info["summary"]
+
+    # 5) Return True if the meeting was successfully updated
     return True
 
 # Fetch a site's meetings, fill missing info from their PDFs, and keep only upcoming ones

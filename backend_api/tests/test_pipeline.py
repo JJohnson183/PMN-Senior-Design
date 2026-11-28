@@ -1,7 +1,8 @@
 from datetime import date
 import pipeline
 from models import Meeting
-from pipeline import read_all_sites
+from pipeline import read_all_sites, fill_missing_info
+from pdf.agenda_pdf import AgendaPdf
 
 #=====================================================================#
 #============================ Fake sites ==============================#
@@ -54,5 +55,22 @@ def test_read_all_sites_empty_site_not_failed(monkeypatch):
     meetingsBySite = read_all_sites(["empty-site"])
 
     assert meetingsBySite == {"empty-site": []}
+
+#=====================================================================#
+#============================ PDF info ==============================#
+
+# Stands in for AgendaPdf.meeting_info: crashes the way a bug in reading a PDF would
+def crash_reading_pdf(self):
+    raise RuntimeError("unexpected crash")
+
+# A crash reading one PDF only loses that meeting's PDF info, so the rest of the site still runs
+def test_fill_missing_info_survives_crashing_pdf(monkeypatch):
+    monkeypatch.setattr(AgendaPdf, "meeting_info", crash_reading_pdf)
+    meeting = Meeting("Crashing PDF Meeting", date(2026, 12, 2), ["agenda.pdf"])
+
+    filled = fill_missing_info(meeting)
+
+    assert filled is False
+    assert meeting.location is None
 
 #=====================================================================#
