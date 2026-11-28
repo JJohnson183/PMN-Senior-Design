@@ -1,13 +1,25 @@
-# Ignore All Files
+# Ignore everything at the top level
 /*
 
-# What we want to keep
+# top level
 !.gitignore
 !/Setup
-!/.ddev/providers/backup.yaml
-!/.ddev/config.yaml
-!/wp-content/plugins/connor-test
-!/wp-content/plugins/pmn-test-calendar/pmn-test-calendar
-!/wp-content/plugins/boilerplate-test
-!/wp-content/plugins/hello-dolly
 !test.sql
+
+# .ddev
+!/.ddev/
+/.ddev/*
+!/.ddev/config.yaml
+!/.ddev/providers/
+/.ddev/providers/*
+!/.ddev/providers/backup.yaml
+
+# wp-content/plugins
+!/wp-content/
+/wp-content/*
+!/wp-content/plugins/
+/wp-content/plugins/*
+!/wp-content/plugins/connor-test/
+!/wp-content/plugins/pmn-test-calendar/
+!/wp-content/plugins/boilerplate-test/
+!/wp-content/plugins/hello-dolly/
