@@ -13,8 +13,10 @@ class CivicClerkFetcher(Fetcher):
     # Fetch the portal's meetings from today onward, with their agenda PDF links
     def fetch(self, url: str) -> list[Meeting] | None:
         try:
-            # 1) Build the API address from the portal's city name (e.g. "kalamazoomi")
-            tenant = urlparse(url).hostname.split(".")[0]
+            # 1) Build the portal and API addresses from the portal's city name (e.g. "kalamazoomi")
+            host = urlparse(url).hostname
+            portal = f"https://{host}"
+            tenant = host.split(".")[0]
             api = f"https://{tenant}.api.civicclerk.com/v1"
 
             # 2) Get meetings from today onward, following each "next page" link (15 per page)
@@ -51,10 +53,23 @@ class CivicClerkFetcher(Fetcher):
                 parts = [place.get("address1"), place.get("address2"), place.get("city"), state_zip]
                 location = ", ".join(part for part in parts if part) or None  # Join the non-blank parts, None if all are blank
 
-                # 3.3) Keep every event, even without PDFs yet
+                # 3.3) Link to the meeting's portal page, which opens its agenda (no link until an agenda is posted)
+                agenda_packet_url = None
+                if pdf_links:
+                    agenda_packet_url = f"{portal}/event/{event['id']}/files"
+
+                # 3.4) Keep every event, even without PDFs yet
                 # The "Z" says UTC, but CivicClerk's times are local, so the time is kept as written
                 startAt = datetime.fromisoformat(event["startDateTime"])  # "2026-10-14T18:00:00Z" -> 2026-10-14 18:00
-                meetings.append(Meeting(event["eventName"], startAt.date(), pdf_links, location, startAt.time()))
+                meeting = Meeting(
+                    title=event["eventName"],
+                    date=startAt.date(),
+                    pdf_links=pdf_links,
+                    location=location,
+                    time=startAt.time(),
+                    agenda_packet_url=agenda_packet_url,
+                )
+                meetings.append(meeting)
 
             return meetings
 

@@ -11,6 +11,7 @@ portalUrl = "https://kalamazoomi.portal.civicclerk.com"
 
 # One event as CivicClerk's API sends it (its "Z" time is local time, not UTC)
 sampleEvent = {
+    "id": 2541,
     "eventName": "City Commission",
     "startDateTime": "2026-12-02T18:00:00Z",
     "publishedFiles": [],
@@ -73,6 +74,13 @@ locationCases = [
     (None, None),                                             # No location at all
 ]
 
+# An agenda PDF links the meeting's portal page, and no agenda gives no link: (files, expected)
+agendaLinkCases = [
+    ([{"fileId": 1, "type": "Agenda", "url": "agenda.pdf"}], "https://kalamazoomi.portal.civicclerk.com/event/2541/files"),
+    ([], None),                                                      # Nothing posted yet
+    ([{"fileId": 3, "type": "Minutes", "url": "minutes.pdf"}], None), # Only files that aren't an agenda
+]
+
 class TestCivicClerkFetcher:
     # The start time is kept as written, so 18:00 stays 18:00 and isn't shifted from UTC
     def test_keeps_start_time(self, monkeypatch):
@@ -99,6 +107,13 @@ class TestCivicClerkFetcher:
         use_fake_api(monkeypatch, [make_event(eventLocation=location)])
         meetings = CivicClerkFetcher().fetch(portalUrl)
         assert meetings[0].location == expected
+
+    # Each case in agendaLinkCases gets the expected link, so readers only get a link once there's an agenda to open
+    @pytest.mark.parametrize("files, expected", agendaLinkCases)
+    def test_links_agenda_page(self, monkeypatch, files, expected):
+        use_fake_api(monkeypatch, [make_event(publishedFiles=files)])
+        meetings = CivicClerkFetcher().fetch(portalUrl)
+        assert meetings[0].agenda_packet_url == expected
 
     # A failed later page keeps the meetings already fetched, so one bad page doesn't lose a whole site
     def test_keeps_earlier_pages_on_error(self, monkeypatch):

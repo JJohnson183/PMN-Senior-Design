@@ -25,7 +25,16 @@ class HtmlPageFetcher(Fetcher):
                     # 2.1) Date from the link text, otherwise the file name
                     title = link.get_text(strip=True)
                     meeting_date = extract_date(title) or extract_date(href)
-                    meetings.append(Meeting(title, meeting_date, [urljoin(url, href)]))
+
+                    # 2.2) The PDF is also the agenda link, since it opens in the browser
+                    pdf_url = urljoin(url, href)
+                    meeting = Meeting(
+                        title=title,
+                        date=meeting_date,
+                        pdf_links=[pdf_url],
+                        agenda_packet_url=pdf_url,
+                    )
+                    meetings.append(meeting)
 
             # 3) Return the list of meetings
             return meetings

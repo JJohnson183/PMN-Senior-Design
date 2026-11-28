@@ -97,8 +97,10 @@ call the AI, so they need no key and cost nothing.
   - Only gets meetings from today onward.
   - Only keeps "Agenda" and "Agenda Packet" PDFs.
   - Takes the title, date, time and location from the API. Keeps every meeting, even ones without PDFs yet.
+  - The agenda link opens the meeting's portal page on its Agenda (or the Agenda Packet if there's no Agenda). Meetings with no agenda posted yet get no link.
 - **Other sites** (Oshtemo Township, ect): reads the webpage and turns each link ending in `.pdf` into a meeting.
   - Date comes from the link text, otherwise the file name.
+  - The agenda link is the PDF link itself.
   - Doesn't work for sites that load their links/content with JavaScript dynamiclly.
 
 ### 2) Drop meetings out of range

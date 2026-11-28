@@ -26,6 +26,7 @@ def print_meeting_info(meetings: list[Meeting]) -> None:
         print(f"Location: {meeting.location}")
         print(f"Agenda summary: {meeting.summary}")
         print(f"PDF Links: {meeting.pdf_links}")
+        print(f"Agenda link: {meeting.agenda_packet_url}")
 
     # 2) Print a summary of the meetings
     with_pdfs = sum(meeting.has_pdfs() for meeting in meetings)

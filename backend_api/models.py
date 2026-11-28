@@ -22,6 +22,7 @@ class Meeting:
     location: str | None = None
     time: datetime.time | None = None
     summary: str | None = None
+    agenda_packet_url: str | None = None  # The page a reader opens to see the agenda, None until one is posted
 
     # True if the meeting has at least one PDF link
     def has_pdfs(self) -> bool:
