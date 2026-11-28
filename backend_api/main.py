@@ -1,4 +1,5 @@
 import os
+from models import Meeting
 from pipeline import read_all_sites
 
 
@@ -16,7 +17,7 @@ siteUrls = [
 
 # https://www.ktwp.org/board-of-trustees-meetings/  (Also has multiple other urls)
 
-def print_meeting_info(meetings):
+def print_meeting_info(meetings: list[Meeting]) -> None:
     for meeting in meetings:
         # 1) Print the meeting's basic information
         print(f"\nTitle: {meeting.title}")
@@ -34,7 +35,7 @@ def print_meeting_info(meetings):
     print(f"\nSummary:\n==============================")
     print(f"{len(meetings)} meetings: {with_pdfs} with PDFs, {dated} with a date, {timed} with a time, {located} with a location")
 
-def main():
+def main() -> None:
     # 1) Say once if the AI is off, since each PDF skips it quietly
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print("No ANTHROPIC_API_KEY set, so PDFs use manual extraction only\n")

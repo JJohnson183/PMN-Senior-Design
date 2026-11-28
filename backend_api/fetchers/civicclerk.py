@@ -11,7 +11,7 @@ civicClerkFileTypes = ("Agenda", "Agenda Packet")  # Only keep these kinds of fi
 # A CivicClerk portal (e.g. kalamazoomi.portal.civicclerk.com), read through its API
 class CivicClerkFetcher(Fetcher):
     # Fetch the portal's meetings from today onward, with their agenda PDF links
-    def fetch(self, url):
+    def fetch(self, url: str) -> list[Meeting] | None:
         try:
             # 1) Build the API address from the portal's city name (e.g. "kalamazoomi")
             tenant = urlparse(url).hostname.split(".")[0]

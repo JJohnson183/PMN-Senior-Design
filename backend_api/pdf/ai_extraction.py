@@ -27,7 +27,7 @@ class AgendaFields(BaseModel):
 
 #============================= Checks ==============================#
 # Turn the AI's text into real values we can use ("rejected" names each field that failed its check)
-def check_fields(fields):
+def check_fields(fields: AgendaFields) -> dict:
     info = {"date": None, "time": None, "location": None, "summary": None, "rejected": []}
 
     # 1) Check the date is a real calendar date ("2026-02-30" fails)
@@ -60,7 +60,7 @@ def check_fields(fields):
 
 #============================= AI Extraction ==============================#
 # Read the date, time, location and summary with the AI (Claude here), or None if it fails
-def extract_with_ai(text, url):
+def extract_with_ai(text: str, url: str) -> dict | None:
     # 1) Keep the first pages, skipping PDFs with no text
     firstPages = "\f".join(text.split("\f")[:aiPages])
     if not firstPages.strip():

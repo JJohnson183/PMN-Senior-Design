@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 #============================ Dates ==============================#
 
@@ -20,7 +20,7 @@ dateFormats = (
 )
 
 # Find the first date in a piece of text (e.g. "Regular Meeting: October 26, 2026 @ 7:00 p.m."), or None if there isn't one
-def extract_date(text):
+def extract_date(text: str) -> date | None:
     for found in datePattern.findall(text):
         # 1) Clean up the date to match possible date formats
         if re.fullmatch(r"[\d/.-]+", found):

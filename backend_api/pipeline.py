@@ -1,5 +1,7 @@
+from fetchers.base import Fetcher
 from fetchers.civicclerk import CivicClerkFetcher
 from fetchers.html_page import HtmlPageFetcher
+from models import Meeting
 from pdf.agenda_pdf import AgendaPdf
 from datetime import date, timedelta
 from concurrent.futures import ThreadPoolExecutor
@@ -10,18 +12,18 @@ maxDaysAhead = 365  # Dates further out than this are typos (e.g. "2108" for "20
 uploadWindowDays = 30  # Undated PDFs uploaded longer ago than this are too old to be an upcoming agenda
 
 # True if the date is from today to maxDaysAhead out
-def in_date_range(day, today):
+def in_date_range(day: date, today: date) -> bool:
     return today <= day <= today + timedelta(days=maxDaysAhead)
 
 #============================= Core Flow ====================================#
 # Pick the kind of fetcher a site needs from its URL (a plain web page unless it's CivicClerk)
-def pick_fetcher(url):
+def pick_fetcher(url: str) -> Fetcher:
     if civicClerkCheck in url:
         return CivicClerkFetcher()
     return HtmlPageFetcher()
 
 # Fill a meeting's missing date, location, time and summary from its first PDF (True if the PDF was read)
-def fill_missing_info(meeting):
+def fill_missing_info(meeting: Meeting) -> bool:
     # 1) Skip meetings with no PDF or nothing missing
     if not meeting.has_pdfs() or None not in (meeting.date, meeting.location, meeting.time, meeting.summary):
         return False
@@ -52,7 +54,7 @@ def fill_missing_info(meeting):
     return True
 
 # Fetch a site's meetings, fill missing info from their PDFs, and keep only upcoming ones
-def read_site(url):
+def read_site(url: str) -> list[Meeting] | None:
     # 1) Pick the fetcher (CivicClerk or HTML) and fetch the meetings
     meetings = pick_fetcher(url).fetch(url)
     if not meetings:
@@ -73,7 +75,7 @@ def read_site(url):
     return upcoming
 
 # Run every site one at a time and return a dict of site URL to its meetings (or None if the site couldn't be read)
-def read_all_sites(urls):
+def read_all_sites(urls: list[str]) -> dict[str, list[Meeting] | None]:
     meetingsBySite = {}
     for url in urls:
         try:

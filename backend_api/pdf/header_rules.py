@@ -52,13 +52,13 @@ onlinePattern = re.compile(r"\bvirtual\b|\bzoom meeting\b", re.I)
 
 #============================= Manual Extraction ==============================#
 # Date, location and start time from an agenda's first page (None if not found)
-def extract_meeting_info(text):
+def extract_meeting_info(text: str) -> dict:
     header = get_header(text)
     return {"date": extract_date(" ".join(header)), "location": extract_location(header), "time": extract_time(header)}
 
 
 # Non-blank lines on page 1 above the first agenda item
-def get_header(text):
+def get_header(text: str) -> list[str]:
     # 1) Keep page 1 only, then drop blank lines and extra spaces
     firstPage = text.split("\f")[0]
     lines = [line.strip() for line in firstPage.splitlines() if line.strip()]
@@ -70,7 +70,7 @@ def get_header(text):
     return lines
 
 # Extract the start time from the header, or None if not found.
-def extract_time(header):
+def extract_time(header: list[str]) -> time | None:
     # 1) Find the time pattern in the header
     found = timePattern.search("\n".join(header))
     if not found:
@@ -100,7 +100,7 @@ def extract_time(header):
     return time(hour, int(minute or 0))
 
 # Meeting place as written in the header, or None (most specific way first)
-def extract_location(header):
+def extract_location(header: list[str]) -> str | None:
     # 1) Labeled: "PLACE OF MEETING: ..." (plus the next line if it's a street)
     for i, line in enumerate(header):
         labeled = labelPattern.match(line)

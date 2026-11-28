@@ -10,7 +10,7 @@ from urllib.parse import urljoin
 # A plain web page that lists agenda PDF links (doesn't work for ones that load content dynamically with JavaScript)
 class HtmlPageFetcher(Fetcher):
     # Fetch all PDF links from the page, one meeting per link
-    def fetch(self, url):
+    def fetch(self, url: str) -> list[Meeting] | None:
         try:
             # 1) Fetch the webpage content (HTML)
             response = requests.get(url, timeout=10)
