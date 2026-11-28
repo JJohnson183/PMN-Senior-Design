@@ -1,0 +1,12 @@
+# Ignore All Files
+/*
+
+# What we want to keep
+!.gitignore
+!/Setup
+!/.ddev/providers/backup.yaml
+!/.ddev/config.yaml
+!/wp-content/plugins/connor-test
+!/wp-content/plugins/boilerplate-test
+!/wp-content/plugins/hello-dolly
+!test.sql
