@@ -38,15 +38,6 @@ def finished_reply(fields):
 #=====================================================================#
 #============================ Checks ==============================#
 
-# A valid reply turns into real date and time values, with nothing rejected
-def test_check_fields_valid():
-    info = check_fields(AgendaFields(**validFields))
-    assert info["date"] == date(2026, 10, 13)
-    assert info["time"] == time(17, 30)
-    assert info["location"] == "7275 W. Main Street"
-    assert info["summary"] == "Budget vote."
-    assert info["rejected"] == []
-
 # Each bad value is dropped and named as rejected: (field, bad value)
 badValueCases = [
     ("date", "2026-02-30"),  # Not a real day
@@ -59,56 +50,68 @@ badValueCases = [
     ("summary", "x" * 1001), # Too long
 ]
 
-@pytest.mark.parametrize("field, badValue", badValueCases)
-def test_check_fields_rejects(field, badValue):
-    fields = AgendaFields(**validFields)
-    setattr(fields, field, badValue)  # Swap in the one bad value
-    info = check_fields(fields)
-    assert info[field] is None
-    assert info["rejected"] == [field]
+class TestCheckFields:
+    # A valid reply turns into real date and time values, with nothing rejected
+    def test_valid(self):
+        info = check_fields(AgendaFields(**validFields))
+        assert info["date"] == date(2026, 10, 13)
+        assert info["time"] == time(17, 30)
+        assert info["location"] == "7275 W. Main Street"
+        assert info["summary"] == "Budget vote."
+        assert info["rejected"] == []
 
-# Fields Claude says aren't given stay empty and aren't rejected
-def test_check_fields_not_given():
-    info = check_fields(AgendaFields(date=None, time=None, location=None, summary=None))
-    assert info == {"date": None, "time": None, "location": None, "summary": None, "rejected": []}
+    # Each bad value in badValueCases is dropped and named as rejected
+    @pytest.mark.parametrize("field, badValue", badValueCases)
+    def test_rejects(self, field, badValue):
+        fields = AgendaFields(**validFields)
+        setattr(fields, field, badValue)  # Swap in the one bad value
+        info = check_fields(fields)
+        assert info[field] is None
+        assert info["rejected"] == [field]
+
+    # Fields Claude says aren't given stay empty and aren't rejected
+    def test_not_given(self):
+        info = check_fields(AgendaFields(date=None, time=None, location=None, summary=None))
+        assert info == {"date": None, "time": None, "location": None, "summary": None, "rejected": []}
 
 #=====================================================================#
 #============================ Claude call ==============================#
 
-# A finished reply comes back checked
-def test_extract_with_ai_good_reply(monkeypatch):
-    use_fake_claude(monkeypatch, finished_reply(validFields))
-    info = extract_with_ai("Agenda text", "test.pdf")
-    assert info["date"] == date(2026, 10, 13)
-    assert info["rejected"] == []
+class TestExtractWithAi:
+    # A finished reply comes back checked
+    def test_good_reply(self, monkeypatch):
+        use_fake_claude(monkeypatch, finished_reply(validFields))
+        info = extract_with_ai("Agenda text", "test.pdf")
+        assert info["date"] == date(2026, 10, 13)
+        assert info["rejected"] == []
 
-# Only the first 3 pages are sent ("\f" marks each new page)
-def test_extract_with_ai_sends_first_pages(monkeypatch):
-    messages = use_fake_claude(monkeypatch, finished_reply(validFields))
-    extract_with_ai("page 1\fpage 2\fpage 3\fpage 4", "test.pdf")
-    assert messages.request["messages"][0]["content"] == "page 1\fpage 2\fpage 3"
+    # Only the first 3 pages are sent ("\f" marks each new page)
+    def test_sends_first_pages(self, monkeypatch):
+        messages = use_fake_claude(monkeypatch, finished_reply(validFields))
+        extract_with_ai("page 1\fpage 2\fpage 3\fpage 4", "test.pdf")
+        assert messages.request["messages"][0]["content"] == "page 1\fpage 2\fpage 3"
 
-# A failed call (no key, network) gives None so manual extraction takes over
-def test_extract_with_ai_failed_call(monkeypatch):
-    use_fake_claude(monkeypatch, Exception("network down"))
-    assert extract_with_ai("Agenda text", "test.pdf") is None
+    # A failed call (no key, network) gives None so manual extraction takes over
+    def test_failed_call(self, monkeypatch):
+        use_fake_claude(monkeypatch, Exception("network down"))
+        assert extract_with_ai("Agenda text", "test.pdf") is None
 
-# A refusal gives None so manual extraction takes over
-def test_extract_with_ai_refusal(monkeypatch):
-    use_fake_claude(monkeypatch, SimpleNamespace(stop_reason="refusal", parsed_output=None))
-    assert extract_with_ai("Agenda text", "test.pdf") is None
+    # A refusal gives None so manual extraction takes over
+    def test_refusal(self, monkeypatch):
+        use_fake_claude(monkeypatch, SimpleNamespace(stop_reason="refusal", parsed_output=None))
+        assert extract_with_ai("Agenda text", "test.pdf") is None
 
-# With no API key, Claude isn't called, so manual extraction takes over without an error per PDF
-def test_extract_with_ai_no_key(monkeypatch):
-    messages = use_fake_claude(monkeypatch, finished_reply(validFields))
-    monkeypatch.delenv("ANTHROPIC_API_KEY")
-    assert extract_with_ai("Agenda text", "test.pdf") is None
-    assert messages.request is None
+    # With no API key, Claude isn't called, so manual extraction takes over without an error per PDF
+    def test_no_key(self, monkeypatch):
+        messages = use_fake_claude(monkeypatch, finished_reply(validFields))
+        monkeypatch.delenv("ANTHROPIC_API_KEY")
+        assert extract_with_ai("Agenda text", "test.pdf") is None
+        assert messages.request is None
 
-# A PDF with no text (likely scanned) is skipped without calling Claude
-def test_extract_with_ai_no_text(monkeypatch):
-    messages = use_fake_claude(monkeypatch, finished_reply(validFields))
-    assert extract_with_ai("\f\f", "scan.pdf") is None
-    assert messages.request is None
+    # A PDF with no text (likely scanned) is skipped without calling Claude
+    def test_no_text(self, monkeypatch):
+        messages = use_fake_claude(monkeypatch, finished_reply(validFields))
+        assert extract_with_ai("\f\f", "scan.pdf") is None
+        assert messages.request is None
 
 #=====================================================================#

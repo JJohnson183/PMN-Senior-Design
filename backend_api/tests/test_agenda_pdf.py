@@ -26,44 +26,45 @@ def use_fakes(monkeypatch, pdfText, aiResult):
 #=====================================================================#
 #============================ Meeting info ==============================#
 
-# The AI's answer is used as is when every field passes
-def test_meeting_info_uses_ai(monkeypatch):
-    use_fakes(monkeypatch, sampleText, aiInfo)
-    info = AgendaPdf("test.pdf").meeting_info()
-    assert info == {"date": date(2026, 10, 27), "location": "Township Hall", "time": time(18, 0), "summary": "Budget vote."}
+class TestMeetingInfo:
+    # The AI's answer is used as is when every field passes
+    def test_uses_ai(self, monkeypatch):
+        use_fakes(monkeypatch, sampleText, aiInfo)
+        info = AgendaPdf("test.pdf").meeting_info()
+        assert info == {"date": date(2026, 10, 27), "location": "Township Hall", "time": time(18, 0), "summary": "Budget vote."}
 
-# The AI fails: manual extraction fills every field, with no summary
-def test_meeting_info_ai_failed(monkeypatch):
-    use_fakes(monkeypatch, sampleText, None)
-    info = AgendaPdf("test.pdf").meeting_info()
-    assert info["date"] == manualInfo["date"]
-    assert info["location"] == manualInfo["location"]
-    assert info["time"] == manualInfo["time"]
-    assert info["summary"] is None
+    # The AI fails: manual extraction fills every field, with no summary
+    def test_ai_failed(self, monkeypatch):
+        use_fakes(monkeypatch, sampleText, None)
+        info = AgendaPdf("test.pdf").meeting_info()
+        assert info["date"] == manualInfo["date"]
+        assert info["location"] == manualInfo["location"]
+        assert info["time"] == manualInfo["time"]
+        assert info["summary"] is None
 
-# One AI field fails its check: manual extraction fills only that field
-def test_meeting_info_rejected_field(monkeypatch):
-    rejectedTime = aiInfo.copy()
-    rejectedTime["time"] = None
-    rejectedTime["rejected"] = ["time"]
-    use_fakes(monkeypatch, sampleText, rejectedTime)
-    info = AgendaPdf("test.pdf").meeting_info()
-    assert info["time"] == manualInfo["time"]
-    assert info["location"] == "Township Hall"
-    assert info["summary"] == "Budget vote."
+    # One AI field fails its check: manual extraction fills only that field
+    def test_rejected_field(self, monkeypatch):
+        rejectedTime = aiInfo.copy()
+        rejectedTime["time"] = None
+        rejectedTime["rejected"] = ["time"]
+        use_fakes(monkeypatch, sampleText, rejectedTime)
+        info = AgendaPdf("test.pdf").meeting_info()
+        assert info["time"] == manualInfo["time"]
+        assert info["location"] == "Township Hall"
+        assert info["summary"] == "Budget vote."
 
-# The AI leaves a field empty: manual extraction fills it
-def test_meeting_info_empty_field(monkeypatch):
-    noLocation = aiInfo.copy()
-    noLocation["location"] = None
-    use_fakes(monkeypatch, sampleText, noLocation)
-    info = AgendaPdf("test.pdf").meeting_info()
-    assert info["location"] == manualInfo["location"]
-    assert info["time"] == time(18, 0)
+    # The AI leaves a field empty: manual extraction fills it
+    def test_empty_field(self, monkeypatch):
+        noLocation = aiInfo.copy()
+        noLocation["location"] = None
+        use_fakes(monkeypatch, sampleText, noLocation)
+        info = AgendaPdf("test.pdf").meeting_info()
+        assert info["location"] == manualInfo["location"]
+        assert info["time"] == time(18, 0)
 
-# A PDF that can't be downloaded or read gives None
-def test_meeting_info_unreadable_pdf(monkeypatch):
-    use_fakes(monkeypatch, None, aiInfo)
-    assert AgendaPdf("test.pdf").meeting_info() is None
+    # A PDF that can't be downloaded or read gives None
+    def test_unreadable_pdf(self, monkeypatch):
+        use_fakes(monkeypatch, None, aiInfo)
+        assert AgendaPdf("test.pdf").meeting_info() is None
 
 #=====================================================================#

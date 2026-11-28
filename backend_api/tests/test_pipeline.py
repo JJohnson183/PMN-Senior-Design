@@ -27,34 +27,33 @@ def fake_read_site(url):
 #=====================================================================#
 #============================ All sites ==============================#
 
-# A site that can't be read maps to None, and the other sites' meetings still come back
-def test_read_all_sites_marks_unreadable_site(monkeypatch):
-    # Replace the real read_site call with fake_read_site
-    monkeypatch.setattr(pipeline, "read_site", fake_read_site)
+class TestReadAllSites:
+    # A site that can't be read maps to None, and the other sites' meetings still come back
+    def test_marks_unreadable_site(self, monkeypatch):
+        # Replace the real read_site call with fake_read_site
+        monkeypatch.setattr(pipeline, "read_site", fake_read_site)
 
-    meetingsBySite = read_all_sites(["unreadable-site", "good-site"])
+        meetingsBySite = read_all_sites(["unreadable-site", "good-site"])
 
-    assert meetingsBySite["unreadable-site"] is None
-    assert meetingsBySite["good-site"] == [goodMeeting]
+        assert meetingsBySite["unreadable-site"] is None
+        assert meetingsBySite["good-site"] == [goodMeeting]
 
+    # A site that crashes maps to None, and the sites after it still run
+    def test_survives_crashing_site(self, monkeypatch):
+        monkeypatch.setattr(pipeline, "read_site", fake_read_site)
 
-# A site that crashes maps to None, and the sites after it still run
-def test_read_all_sites_survives_crashing_site(monkeypatch):
-    monkeypatch.setattr(pipeline, "read_site", fake_read_site)
+        meetingsBySite = read_all_sites(["crashing-site", "good-site"])
 
-    meetingsBySite = read_all_sites(["crashing-site", "good-site"])
+        assert meetingsBySite["crashing-site"] is None
+        assert meetingsBySite["good-site"] == [goodMeeting]
 
-    assert meetingsBySite["crashing-site"] is None
-    assert meetingsBySite["good-site"] == [goodMeeting]
+    # A site with no meetings maps to an empty list, so it isn't mistaken for a failed one
+    def test_empty_site_not_failed(self, monkeypatch):
+        monkeypatch.setattr(pipeline, "read_site", fake_read_site)
 
+        meetingsBySite = read_all_sites(["empty-site"])
 
-# A site with no meetings maps to an empty list, so it isn't mistaken for a failed one
-def test_read_all_sites_empty_site_not_failed(monkeypatch):
-    monkeypatch.setattr(pipeline, "read_site", fake_read_site)
-
-    meetingsBySite = read_all_sites(["empty-site"])
-
-    assert meetingsBySite == {"empty-site": []}
+        assert meetingsBySite == {"empty-site": []}
 
 #=====================================================================#
 #============================ PDF info ==============================#
@@ -63,14 +62,15 @@ def test_read_all_sites_empty_site_not_failed(monkeypatch):
 def crash_reading_pdf(self):
     raise RuntimeError("unexpected crash")
 
-# A crash reading one PDF only loses that meeting's PDF info, so the rest of the site still runs
-def test_fill_missing_info_survives_crashing_pdf(monkeypatch):
-    monkeypatch.setattr(AgendaPdf, "meeting_info", crash_reading_pdf)
-    meeting = Meeting("Crashing PDF Meeting", date(2026, 12, 2), ["agenda.pdf"])
+class TestFillMissingInfo:
+    # A crash reading one PDF only loses that meeting's PDF info, so the rest of the site still runs
+    def test_survives_crashing_pdf(self, monkeypatch):
+        monkeypatch.setattr(AgendaPdf, "meeting_info", crash_reading_pdf)
+        meeting = Meeting("Crashing PDF Meeting", date(2026, 12, 2), ["agenda.pdf"])
 
-    filled = fill_missing_info(meeting)
+        filled = fill_missing_info(meeting)
 
-    assert filled is False
-    assert meeting.location is None
+        assert filled is False
+        assert meeting.location is None
 
 #=====================================================================#

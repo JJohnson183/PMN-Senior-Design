@@ -65,25 +65,6 @@ def use_fake_api(monkeypatch, *pages):
 #=====================================================================#
 #============================ Fetch ==============================#
 
-# The start time is kept as written, so 18:00 stays 18:00 and isn't shifted from UTC
-def test_fetch_keeps_start_time(monkeypatch):
-    use_fake_api(monkeypatch, [sampleEvent])
-    meetings = CivicClerkFetcher().fetch(portalUrl)
-    assert meetings[0].date == date(2026, 12, 2)
-    assert meetings[0].time == time(18, 0)
-
-# Only agenda PDFs are kept, so minutes and other files are never read as an agenda
-def test_fetch_keeps_only_agenda_pdfs(monkeypatch):
-    files = [
-        {"fileId": 1, "type": "Agenda", "url": "agenda.pdf"},
-        {"fileId": 2, "type": "Agenda Packet", "url": "packet.PDF"},
-        {"fileId": 3, "type": "Minutes", "url": "minutes.pdf"},   # Not an agenda
-        {"fileId": 4, "type": "Agenda", "url": "agenda.docx"},    # Not a PDF
-    ]
-    use_fake_api(monkeypatch, [make_event(publishedFiles=files)])
-    meetings = CivicClerkFetcher().fetch(portalUrl)
-    assert meetings[0].pdf_links == [file_link(1), file_link(2)]
-
 # Address parts are joined without blanks, and no parts gives None so the PDF can fill it: (location, expected)
 locationCases = [
     (place("241 W. South Street", city="Kalamazoo", state="MI", zipCode="49007"), "241 W. South Street, Kalamazoo, MI 49007"),
@@ -92,19 +73,40 @@ locationCases = [
     (None, None),                                             # No location at all
 ]
 
-@pytest.mark.parametrize("location, expected", locationCases)
-def test_fetch_joins_location(monkeypatch, location, expected):
-    use_fake_api(monkeypatch, [make_event(eventLocation=location)])
-    meetings = CivicClerkFetcher().fetch(portalUrl)
-    assert meetings[0].location == expected
+class TestCivicClerkFetcher:
+    # The start time is kept as written, so 18:00 stays 18:00 and isn't shifted from UTC
+    def test_keeps_start_time(self, monkeypatch):
+        use_fake_api(monkeypatch, [sampleEvent])
+        meetings = CivicClerkFetcher().fetch(portalUrl)
+        assert meetings[0].date == date(2026, 12, 2)
+        assert meetings[0].time == time(18, 0)
 
-# A failed later page keeps the meetings already fetched, so one bad page doesn't lose a whole site
-def test_fetch_keeps_earlier_pages_on_error(monkeypatch):
-    # page 1 holds one meeting, and page 2 fails
-    use_fake_api(monkeypatch, [sampleEvent], requests.ConnectionError("network down"))
-    meetings = CivicClerkFetcher().fetch(portalUrl)
+    # Only agenda PDFs are kept, so minutes and other files are never read as an agenda
+    def test_keeps_only_agenda_pdfs(self, monkeypatch):
+        files = [
+            {"fileId": 1, "type": "Agenda", "url": "agenda.pdf"},
+            {"fileId": 2, "type": "Agenda Packet", "url": "packet.PDF"},
+            {"fileId": 3, "type": "Minutes", "url": "minutes.pdf"},   # Not an agenda
+            {"fileId": 4, "type": "Agenda", "url": "agenda.docx"},    # Not a PDF
+        ]
+        use_fake_api(monkeypatch, [make_event(publishedFiles=files)])
+        meetings = CivicClerkFetcher().fetch(portalUrl)
+        assert meetings[0].pdf_links == [file_link(1), file_link(2)]
 
-    # The meeting from page 1 still comes back
-    assert len(meetings) == 1
+    # Each address in locationCases is joined as expected
+    @pytest.mark.parametrize("location, expected", locationCases)
+    def test_joins_location(self, monkeypatch, location, expected):
+        use_fake_api(monkeypatch, [make_event(eventLocation=location)])
+        meetings = CivicClerkFetcher().fetch(portalUrl)
+        assert meetings[0].location == expected
+
+    # A failed later page keeps the meetings already fetched, so one bad page doesn't lose a whole site
+    def test_keeps_earlier_pages_on_error(self, monkeypatch):
+        # page 1 holds one meeting, and page 2 fails
+        use_fake_api(monkeypatch, [sampleEvent], requests.ConnectionError("network down"))
+        meetings = CivicClerkFetcher().fetch(portalUrl)
+
+        # The meeting from page 1 still comes back
+        assert len(meetings) == 1
 
 #=====================================================================#

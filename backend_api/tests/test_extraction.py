@@ -80,16 +80,17 @@ dateKnownGaps = [
     ("AgendaOctober 13, 2026", date(2026, 10, 13)),  # Word stuck to the month
 ]
 
-# Check extract_date against each case
-@pytest.mark.parametrize("text, expected", dateCases)
-def test_extract_date(text, expected):
-    assert extract_date(text) == expected
+class TestExtractDate:
+    # Check extract_date against each case
+    @pytest.mark.parametrize("text, expected", dateCases)
+    def test_reads_date(self, text, expected):
+        assert extract_date(text) == expected
 
-# Known gaps are expected to fail until extract_date handles them
-@pytest.mark.xfail(reason="known gap")
-@pytest.mark.parametrize("text, expected", dateKnownGaps)
-def test_extract_date_known_gaps(text, expected):
-    assert extract_date(text) == expected
+    # Known gaps are expected to fail until extract_date handles them
+    @pytest.mark.xfail(reason="known gap")
+    @pytest.mark.parametrize("text, expected", dateKnownGaps)
+    def test_known_gaps(self, text, expected):
+        assert extract_date(text) == expected
 
 #=====================================================================#
 #============================ Times ==============================#
@@ -107,10 +108,11 @@ timeCases = [
     ("Room 2 - 5:30 p.m.", time(17, 30)),      # A room number before a dash isn't a range start
 ]
 
-# Check extract_time against each odd time
-@pytest.mark.parametrize("text, expected", timeCases)
-def test_extract_time_odd_cases(text, expected):
-    assert extract_time([text]) == expected
+class TestExtractTime:
+    # Check extract_time against each odd time
+    @pytest.mark.parametrize("text, expected", timeCases)
+    def test_odd_cases(self, text, expected):
+        assert extract_time([text]) == expected
 
 #=====================================================================#
 #============================ Meeting info ==============================#
@@ -178,11 +180,12 @@ meetingInfoCases = [
     ("kalamazoo_twp/planning-2026-01-08.txt", None, None),
 ]
 
-# Check extract_meeting_info's location and time against each real agenda
-@pytest.mark.parametrize("file, wantLocation, wantTime", meetingInfoCases)
-def test_extract_meeting_info(file, wantLocation, wantTime):
-    got = extract_meeting_info((agendaSamples / file).read_text(encoding="utf8"))
-    assert got["location"] == wantLocation
-    assert got["time"] == wantTime
+class TestExtractMeetingInfo:
+    # Check extract_meeting_info's location and time against each real agenda
+    @pytest.mark.parametrize("file, wantLocation, wantTime", meetingInfoCases)
+    def test_real_agendas(self, file, wantLocation, wantTime):
+        got = extract_meeting_info((agendaSamples / file).read_text(encoding="utf8"))
+        assert got["location"] == wantLocation
+        assert got["time"] == wantTime
 
 #=====================================================================#
