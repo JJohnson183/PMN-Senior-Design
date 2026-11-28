@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
-aiModel = "claude-haiku-5-5"  # Placeholder until the best simple one is picked
+aiModel = "claude-haiku-5-5"  # Cheapest model and still extracts and creates what is needed well
 aiPages = 3  # Pages sent to the AI (the agenda is usually in the first few)
 maxLocationLength = 200
 maxSummaryLength = 1000
