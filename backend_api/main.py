@@ -1,4 +1,4 @@
-from pipeline import get_meetings
+from pipeline import read_site
 
 
 testUrl = "https://kalamazoomi.portal.civicclerk.com"
@@ -38,7 +38,7 @@ def main():
     print(f"Fetching PDF links from: {testUrl}\n")
 
     # 1) Fetch the upcoming meetings from the given URL, with missing info filled from their PDFs
-    meetings = get_meetings(testUrl)
+    meetings = read_site(testUrl)
 
     if not meetings:
         print("No meetings found.")

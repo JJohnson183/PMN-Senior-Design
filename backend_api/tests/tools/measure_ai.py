@@ -330,7 +330,7 @@ def run_sites():
         print(f"\n===== {url}")
         callsBefore, pdfsBefore = len(calls), len(pdfs)
         start = time.perf_counter()
-        meetings = pipeline.get_meetings(url) or []
+        meetings = pipeline.read_site(url) or []
         seconds = round(time.perf_counter() - start, 1)
 
         # 2) Count the site's AI calls and where each field came from

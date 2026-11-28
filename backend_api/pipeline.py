@@ -44,7 +44,7 @@ def fill_missing_info(meeting):
     return True
 
 # Fetch a site's meetings, fill missing info from their PDFs, and keep only upcoming ones
-def get_meetings(url):
+def read_site(url):
     # 1) Pick the fetcher (CivicClerk or HTML) and fetch the meetings
     meetings = pick_fetcher(url).fetch(url)
     if not meetings:
@@ -63,3 +63,14 @@ def get_meetings(url):
     upcoming = [meeting for meeting in meetings if meeting.date is not None and in_date_range(meeting.date, today)]
     print(f"Read {read} PDFs, kept {len(upcoming)} of {fetched} meetings (dropped past, undated, or over a year ahead)")
     return upcoming
+
+# Run every site one at a time and return a dict of site URL to its meetings (or None if the site couldn't be read)
+def read_all_sites(urls):
+    meetingsBySite = {}
+    for url in urls:
+        try:
+            meetingsBySite[url] = read_site(url)
+        except Exception as error:
+            print(f"Error running {url}: {error}")
+            meetingsBySite[url] = None
+    return meetingsBySite
