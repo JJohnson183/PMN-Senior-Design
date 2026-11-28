@@ -5,8 +5,14 @@ from utils.dates import extract_date
 
 #============================ Patterns ==============================#
 
-# Clock times: "5:30 P.M.", "10:00am"
-timePattern = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m\b\.?", re.I)
+# Pieces of a clock time. Hours only match 1-12 and minutes 00-59, so "7:75 p.m." isn't a time
+hourDigits = r"(1[0-2]|0?[1-9])"
+minuteDigits = r"(?::([0-5]\d))?"  # Optional, ":30"
+
+# Clock times: "5:30 P.M.", "10:00am", or a range "6:00-7:30 p.m.", "6-8 PM" (the first 3 groups are the range's start)
+timePattern = re.compile(
+    rf"\b(?:{hourDigits}{minuteDigits}\s*(?:([ap])\.?\s*m\.?)?\s*[-–]\s*)?"  # Range start: "6:00-", "11 a.m. – "
+    rf"{hourDigits}{minuteDigits}\s*([ap])\.?\s*m\b\.?", re.I)
 
 # Street addresses: "241 West South Street", "612 N. Park St."
 streetPattern = re.compile(
@@ -63,18 +69,35 @@ def get_header(text):
             return lines[:i]
     return lines
 
-# First clock time in the header ("5:30 P.M." -> 17:30), or None
+# Extract the start time from the header, or None if not found.
 def extract_time(header):
-    # 1) Find the time
+    # 1) Find the time pattern in the header
     found = timePattern.search("\n".join(header))
     if not found:
         return None
+    rangeStartHour, rangeStartMinute, rangeStartAmPm, hour, minute, amPm = found.groups()
 
-    # 2) Convert to 24-hour ("12 A.M." -> 0, "5 P.M." -> 17)
-    hour = int(found.group(1)) % 12
-    if found.group(3).lower() == "p":
+    # 2) Determine if it's a range (the start is optional, but the end is required)
+    startHasMinutes = rangeStartMinute is not None
+    endHasMinutes = minute is not None
+    isRange = rangeStartHour and (startHasMinutes or not endHasMinutes)
+
+    # 3) If it's a range, use the start's hour and minute (and possibly a.m./p.m.) instead of the end's
+    if isRange:
+        # 3.1) An unmarked start later on the clock than the end is in the morning (11:00-1:00 p.m. -> 11:00 a.m.)
+        startHasNoAmPm = rangeStartAmPm is None
+        startsLaterOnClock = int(rangeStartHour) % 12 > int(hour) % 12
+        if startHasNoAmPm and startsLaterOnClock:
+            rangeStartAmPm = "a"
+        hour = rangeStartHour
+        minute = rangeStartMinute
+        amPm = rangeStartAmPm or amPm
+
+    # 4) Convert to 24-hour (ex. 12 A.M. -> 0, 5 P.M. -> 17)
+    hour = int(hour) % 12
+    if amPm.lower() == "p":
         hour += 12
-    return time(hour, int(found.group(2) or 0))
+    return time(hour, int(minute or 0))
 
 # Meeting place as written in the header, or None (most specific way first)
 def extract_location(header):

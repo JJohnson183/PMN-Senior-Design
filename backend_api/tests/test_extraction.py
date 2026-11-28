@@ -2,7 +2,7 @@ import pytest
 from datetime import date, time
 from pathlib import Path
 from utils.dates import extract_date
-from pdf.header_rules import extract_meeting_info
+from pdf.header_rules import extract_meeting_info, extract_time
 
 #=================================================================#
 #============================ Dates ==============================#
@@ -90,6 +90,27 @@ def test_extract_date(text, expected):
 @pytest.mark.parametrize("text, expected", dateKnownGaps)
 def test_extract_date_known_gaps(text, expected):
     assert extract_date(text) == expected
+
+#=====================================================================#
+#============================ Times ==============================#
+
+# Odd times extract_time must handle without crashing: (header text, expected start time)
+timeCases = [
+    ("7:75 p.m.", None),                # Impossible minutes give no time
+    ("6:00-7:30 p.m.", time(18, 0)),    # A range gives its start
+    ("6:00 - 7:30 PM", time(18, 0)),    # A range with spaces gives its start
+    ("6-8 p.m.", time(18, 0)),          # A range without minutes gives its start
+    ("11:00-1:00 p.m.", time(11, 0)),   # A range crossing noon starts in the morning
+    ("11 a.m. – 1 p.m.", time(11, 0)),     # A start with its own a.m. keeps it (en dash)
+    ("October 13 - 5:30 p.m.", time(17, 30)),  # A date before a dash isn't a range start
+    ("October 3 - 5:30 p.m.", time(17, 30)),   # A date before a dash isn't a range start
+    ("Room 2 - 5:30 p.m.", time(17, 30)),      # A room number before a dash isn't a range start
+]
+
+# Check extract_time against each odd time
+@pytest.mark.parametrize("text, expected", timeCases)
+def test_extract_time_odd_cases(text, expected):
+    assert extract_time([text]) == expected
 
 #=====================================================================#
 #============================ Meeting info ==============================#
