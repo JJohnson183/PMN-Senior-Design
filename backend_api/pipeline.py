@@ -61,15 +61,21 @@ def read_site(site: Site) -> list[Meeting] | None:
         return meetings
     fetched = len(meetings)
 
-    # 2) Drop meetings dated outside today to a year ahead (undated ones may get a date from their PDF)
+    # 2) Mark each meeting with its site's municipality, and its committee unless the fetcher found one
+    for meeting in meetings:
+        meeting.municipality = site.municipality
+        if meeting.committee is None:
+            meeting.committee = site.committee
+
+    # 3) Drop meetings dated outside today to a year ahead (undated ones may get a date from their PDF)
     today = date.today()
     meetings = [meeting for meeting in meetings if meeting.date is None or in_date_range(meeting.date, today)]
 
-    # 3) Fill missing info from each meeting's PDF (10 at a time to keep it fast)
+    # 4) Fill missing info from each meeting's PDF (10 at a time to keep it fast)
     with ThreadPoolExecutor(max_workers=10) as pool:
         read = sum(pool.map(fill_missing_info, meetings))
 
-    # 4) Drop meetings still undated, or whose PDF date is out of range
+    # 5) Drop meetings still undated, or whose PDF date is out of range
     upcoming = [meeting for meeting in meetings if meeting.date is not None and in_date_range(meeting.date, today)]
     print(f"Read {read} PDFs, kept {len(upcoming)} of {fetched} meetings (dropped past, undated, or over a year ahead)")
     return upcoming

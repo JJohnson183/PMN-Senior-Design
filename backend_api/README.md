@@ -102,6 +102,7 @@ call the AI, so they need no key and cost nothing.
   - Date comes from the link text, otherwise the file name.
   - The agenda link is the PDF link itself.
   - Doesn't work for sites that load their links/content with JavaScript dynamiclly.
+- **Every site:** each meeting gets the site's municipality and committee.
 
 ### 2) Drop meetings out of range
 

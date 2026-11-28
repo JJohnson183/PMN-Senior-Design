@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, timedelta
 import pipeline
 from models import Meeting, Site
-from pipeline import read_all_sites, fill_missing_info
+from pipeline import read_all_sites, read_site, fill_missing_info
 from pdf.agenda_pdf import AgendaPdf
 
 #=====================================================================#
@@ -28,6 +28,46 @@ def fake_read_site(site):
     if isinstance(result, Exception):
         raise result
     return result
+
+#=====================================================================#
+#============================ One site ==============================#
+
+# Stands in for a fetcher: hands back the meetings it was given, without going online
+class FakeFetcher:
+    def __init__(self, meetings):
+        self.meetings = meetings
+
+    def fetch(self, url):
+        return self.meetings
+
+# A meeting a week out with no PDFs, so read_site keeps it and reads nothing
+def upcoming_meeting(committee=None):
+    nextWeek = date.today() + timedelta(days=7)
+    return Meeting("Board Meeting", nextWeek, [], committee=committee)
+
+# Make read_site use a FakeFetcher with these meetings, for this test only
+def use_fake_fetcher(monkeypatch, meetings):
+    monkeypatch.setattr(pipeline, "pick_fetcher", lambda url: FakeFetcher(meetings))
+
+class TestReadSite:
+    # Meetings carry their site's municipality and committee, since the fetchers can't know them
+    def test_fills_site_info(self, monkeypatch):
+        use_fake_fetcher(monkeypatch, [upcoming_meeting()])
+        site = Site("board-page", "Oshtemo Township", "Township Board")
+
+        meetings = read_site(site)
+
+        assert meetings[0].municipality == "Oshtemo Township"
+        assert meetings[0].committee == "Township Board"
+
+    # A committee the fetcher found is kept, so a site-wide value never overwrites a meeting's own
+    def test_keeps_fetched_committee(self, monkeypatch):
+        use_fake_fetcher(monkeypatch, [upcoming_meeting(committee="Planning Commission")])
+        site = Site("board-page", "Oshtemo Township", "Township Board")
+
+        meetings = read_site(site)
+
+        assert meetings[0].committee == "Planning Commission"
 
 #=====================================================================#
 #============================ All sites ==============================#

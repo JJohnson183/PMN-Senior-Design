@@ -21,6 +21,8 @@ def print_meeting_info(meetings: list[Meeting]) -> None:
     for meeting in meetings:
         # 1) Print the meeting's basic information
         print(f"\nTitle: {meeting.title}")
+        print(f"Municipality: {meeting.municipality}")
+        print(f"Committee: {meeting.committee}")
         print(f"Date: {meeting.date}")
         print(f"Time: {meeting.time}")
         print(f"Location: {meeting.location}")
