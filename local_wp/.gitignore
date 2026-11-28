@@ -7,6 +7,7 @@
 !/.ddev/providers/backup.yaml
 !/.ddev/config.yaml
 !/wp-content/plugins/connor-test
+!/wp-content/plugins/pmn-test-calendar
 !/wp-content/plugins/boilerplate-test
 !/wp-content/plugins/hello-dolly
 !test.sql
