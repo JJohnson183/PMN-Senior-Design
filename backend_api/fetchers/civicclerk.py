@@ -52,8 +52,9 @@ class CivicClerkFetcher(Fetcher):
                 location = ", ".join(part for part in parts if part) or None  # Join the non-blank parts, None if all are blank
 
                 # 3.3) Keep every event, even without PDFs yet
-                start = datetime.fromisoformat(event["startDateTime"]).date()  # "2026-10-14T18:00:00Z" -> 2026-10-14
-                meetings.append(Meeting(event["eventName"], start, pdf_links, location))
+                # The "Z" says UTC, but CivicClerk's times are local, so the time is kept as written
+                startAt = datetime.fromisoformat(event["startDateTime"])  # "2026-10-14T18:00:00Z" -> 2026-10-14 18:00
+                meetings.append(Meeting(event["eventName"], startAt.date(), pdf_links, location, startAt.time()))
 
             return meetings
 

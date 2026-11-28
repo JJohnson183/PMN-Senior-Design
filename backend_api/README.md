@@ -95,7 +95,7 @@ call the AI, so they need no key and cost nothing.
 - **CivicClerk sites** (City of Kalamazoo, Kalamazoo County): uses the CivicClerk API.
   - Only gets meetings from today onward.
   - Only keeps "Agenda" and "Agenda Packet" PDFs.
-  - Takes the title, date and location from the API. Keeps every meeting, even ones without PDFs yet.
+  - Takes the title, date, time and location from the API. Keeps every meeting, even ones without PDFs yet.
 - **Other sites** (Oshtemo Township, ect): reads the webpage and turns each link ending in `.pdf` into a meeting.
   - Date comes from the link text, otherwise the file name.
   - Doesn't work for sites that load their links/content with JavaScript dynamiclly.
