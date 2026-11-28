@@ -1,20 +1,19 @@
-from pipeline import read_site
+from pipeline import read_all_sites
 
 
-testUrl = "https://kalamazoomi.portal.civicclerk.com"
-
-
-# https://kalamazoomi.portal.civicclerk.com
-# https://kalamazoocomi.portal.civicclerk.com
+# Sites to run (uncomment more to try them)
+siteUrls = [
+    "https://kalamazoomi.portal.civicclerk.com",
+    "https://kalamazoocomi.portal.civicclerk.com",
+    # "https://www.oshtemo.org/Boards-Committees/Township-Board/Township-Board-Agenda-Packets",
+    # "https://www.oshtemo.org/Boards-Committees/Planning-Commission/Planning-Commission-Agenda-Packets",
+    # "https://www.oshtemo.org/Boards-Committees/Zoning-Board-of-Appeals/ZBA-Agenda-Packets",
+    # "https://www.oshtemo.org/Boards-Committees/Downtown-Development-Authority/DDA-Agenda-Packets",
+    # "https://www.oshtemo.org/Boards-Committees/Capital-Improvements-Committee/CIC-Agenda-Packets",
+    # "https://www.oshtemo.org/Boards-Committees/South-Drake-Road-Corridor-Improvement-Authority/SoDA-Agenda-Packets",
+]
 
 # https://www.ktwp.org/board-of-trustees-meetings/  (Also has multiple other urls)
-
-# https://www.oshtemo.org/Boards-Committees/Township-Board/Township-Board-Agenda-Packets
-# https://www.oshtemo.org/Boards-Committees/Planning-Commission/Planning-Commission-Agenda-Packets
-# https://www.oshtemo.org/Boards-Committees/Zoning-Board-of-Appeals/ZBA-Agenda-Packets
-# https://www.oshtemo.org/Boards-Committees/Downtown-Development-Authority/DDA-Agenda-Packets
-# https://www.oshtemo.org/Boards-Committees/Capital-Improvements-Committee/CIC-Agenda-Packets
-# https://www.oshtemo.org/Boards-Committees/South-Drake-Road-Corridor-Improvement-Authority/SoDA-Agenda-Packets
 
 def print_meeting_info(meetings):
     for meeting in meetings:
@@ -35,17 +34,18 @@ def print_meeting_info(meetings):
     print(f"{len(meetings)} meetings: {with_pdfs} with PDFs, {dated} with a date, {timed} with a time, {located} with a location")
 
 def main():
-    print(f"Fetching PDF links from: {testUrl}\n")
+    # 1) Fetch every site's upcoming meetings, with missing info filled from their PDFs
+    meetingsBySite = read_all_sites(siteUrls)
 
-    # 1) Fetch the upcoming meetings from the given URL, with missing info filled from their PDFs
-    meetings = read_site(testUrl)
-
-    if not meetings:
-        print("No meetings found.")
-        return
-
-    # Temp prints
-    print_meeting_info(meetings)
+    # 2) Print each site's meetings, or that it failed or had none
+    for url, meetings in meetingsBySite.items():
+        print(f"\n===== {url}")
+        if meetings is None:
+            print("FAILED: the site couldn't be read")
+        elif not meetings:
+            print("No meetings found.")
+        else:
+            print_meeting_info(meetings)
 
 
 if __name__ == "__main__":
