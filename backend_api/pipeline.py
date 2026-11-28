@@ -1,7 +1,7 @@
 from fetchers.base import Fetcher
 from fetchers.civicclerk import CivicClerkFetcher
 from fetchers.html_page import HtmlPageFetcher
-from models import Meeting
+from models import Meeting, Site
 from pdf.agenda_pdf import AgendaPdf
 from datetime import date, timedelta
 from concurrent.futures import ThreadPoolExecutor
@@ -54,9 +54,9 @@ def fill_missing_info(meeting: Meeting) -> bool:
     return True
 
 # Fetch a site's meetings, fill missing info from their PDFs, and keep only upcoming ones
-def read_site(url: str) -> list[Meeting] | None:
+def read_site(site: Site) -> list[Meeting] | None:
     # 1) Pick the fetcher (CivicClerk or HTML) and fetch the meetings
-    meetings = pick_fetcher(url).fetch(url)
+    meetings = pick_fetcher(site.url).fetch(site.url)
     if not meetings:
         return meetings
     fetched = len(meetings)
@@ -75,12 +75,12 @@ def read_site(url: str) -> list[Meeting] | None:
     return upcoming
 
 # Run every site one at a time and return a dict of site URL to its meetings (or None if the site couldn't be read)
-def read_all_sites(urls: list[str]) -> dict[str, list[Meeting] | None]:
+def read_all_sites(sites: list[Site]) -> dict[str, list[Meeting] | None]:
     meetingsBySite = {}
-    for url in urls:
+    for site in sites:
         try:
-            meetingsBySite[url] = read_site(url)
+            meetingsBySite[site.url] = read_site(site)
         except Exception as error:
-            print(f"Error running {url}: {error}")
-            meetingsBySite[url] = None
+            print(f"Error running {site.url}: {error}")
+            meetingsBySite[site.url] = None
     return meetingsBySite

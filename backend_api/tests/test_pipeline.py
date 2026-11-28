@@ -1,6 +1,6 @@
 from datetime import date
 import pipeline
-from models import Meeting
+from models import Meeting, Site
 from pipeline import read_all_sites, fill_missing_info
 from pdf.agenda_pdf import AgendaPdf
 
@@ -9,7 +9,12 @@ from pdf.agenda_pdf import AgendaPdf
 
 goodMeeting = Meeting("Good Site Meeting", date(2026, 12, 2), [])
 
-# What each fake site gives back: a list of meetings, None (couldn't be read), or an error to raise
+goodSite = Site("good-site", "Good Township")
+emptySite = Site("empty-site", "Empty Township")
+unreadableSite = Site("unreadable-site", "Unreadable Township")
+crashingSite = Site("crashing-site", "Crashing Township")
+
+# What each fake site URL gives back: a list of meetings, None (couldn't be read), or an error to raise
 fakeSites = {
     "good-site": [goodMeeting],
     "empty-site": [],
@@ -18,8 +23,8 @@ fakeSites = {
 }
 
 # Stands in for read_site: hands back the fake site's result, or raises it if it's an error
-def fake_read_site(url):
-    result = fakeSites[url]
+def fake_read_site(site):
+    result = fakeSites[site.url]
     if isinstance(result, Exception):
         raise result
     return result
@@ -33,7 +38,7 @@ class TestReadAllSites:
         # Replace the real read_site call with fake_read_site
         monkeypatch.setattr(pipeline, "read_site", fake_read_site)
 
-        meetingsBySite = read_all_sites(["unreadable-site", "good-site"])
+        meetingsBySite = read_all_sites([unreadableSite, goodSite])
 
         assert meetingsBySite["unreadable-site"] is None
         assert meetingsBySite["good-site"] == [goodMeeting]
@@ -42,7 +47,7 @@ class TestReadAllSites:
     def test_survives_crashing_site(self, monkeypatch):
         monkeypatch.setattr(pipeline, "read_site", fake_read_site)
 
-        meetingsBySite = read_all_sites(["crashing-site", "good-site"])
+        meetingsBySite = read_all_sites([crashingSite, goodSite])
 
         assert meetingsBySite["crashing-site"] is None
         assert meetingsBySite["good-site"] == [goodMeeting]
@@ -51,7 +56,7 @@ class TestReadAllSites:
     def test_empty_site_not_failed(self, monkeypatch):
         monkeypatch.setattr(pipeline, "read_site", fake_read_site)
 
-        meetingsBySite = read_all_sites(["empty-site"])
+        meetingsBySite = read_all_sites([emptySite])
 
         assert meetingsBySite == {"empty-site": []}
 

@@ -15,6 +15,7 @@ import anthropic
 import anthropic.resources.messages.messages as messagesModule
 import pdf.agenda_pdf as agendaPdfModule
 import pipeline
+from models import Site
 from pdf.agenda_pdf import AgendaPdf
 from pdf.ai_extraction import extract_with_ai, check_fields, aiPages, maxLocationLength, maxSummaryLength
 from tests.test_extraction import meetingInfoCases, agendaSamples
@@ -39,15 +40,15 @@ quickSamples = [
 
 # The sites listed in main.py
 sites = [
-    "https://kalamazoomi.portal.civicclerk.com",
-    "https://kalamazoocomi.portal.civicclerk.com",
-    "https://www.ktwp.org/board-of-trustees-meetings/",
-    "https://www.oshtemo.org/Boards-Committees/Township-Board/Township-Board-Agenda-Packets",
-    "https://www.oshtemo.org/Boards-Committees/Planning-Commission/Planning-Commission-Agenda-Packets",
-    "https://www.oshtemo.org/Boards-Committees/Zoning-Board-of-Appeals/ZBA-Agenda-Packets",
-    "https://www.oshtemo.org/Boards-Committees/Downtown-Development-Authority/DDA-Agenda-Packets",
-    "https://www.oshtemo.org/Boards-Committees/Capital-Improvements-Committee/CIC-Agenda-Packets",
-    "https://www.oshtemo.org/Boards-Committees/South-Drake-Road-Corridor-Improvement-Authority/SoDA-Agenda-Packets",
+    Site("https://kalamazoomi.portal.civicclerk.com", "City of Kalamazoo"),
+    Site("https://kalamazoocomi.portal.civicclerk.com", "Kalamazoo County"),
+    Site("https://www.ktwp.org/board-of-trustees-meetings/", "Kalamazoo Township", "Board of Trustees"),
+    Site("https://www.oshtemo.org/Boards-Committees/Township-Board/Township-Board-Agenda-Packets", "Oshtemo Township", "Township Board"),
+    Site("https://www.oshtemo.org/Boards-Committees/Planning-Commission/Planning-Commission-Agenda-Packets", "Oshtemo Township", "Planning Commission"),
+    Site("https://www.oshtemo.org/Boards-Committees/Zoning-Board-of-Appeals/ZBA-Agenda-Packets", "Oshtemo Township", "Zoning Board of Appeals"),
+    Site("https://www.oshtemo.org/Boards-Committees/Downtown-Development-Authority/DDA-Agenda-Packets", "Oshtemo Township", "Downtown Development Authority"),
+    Site("https://www.oshtemo.org/Boards-Committees/Capital-Improvements-Committee/CIC-Agenda-Packets", "Oshtemo Township", "Capital Improvements Committee"),
+    Site("https://www.oshtemo.org/Boards-Committees/South-Drake-Road-Corridor-Improvement-Authority/SoDA-Agenda-Packets", "Oshtemo Township", "South Drake Road Corridor Improvement Authority"),
 ]
 
 # What each mode does (the counts come from the lists, so they stay right)
@@ -325,12 +326,12 @@ def run_samples(cases, fromPdf=False):
 # Run every site through the real flow, timing each one
 def run_sites():
     results = []
-    for url in sites:
+    for site in sites:
         # 1) Run the site and time it
-        print(f"\n===== {url}")
+        print(f"\n===== {site.url}")
         callsBefore, pdfsBefore = len(calls), len(pdfs)
         start = time.perf_counter()
-        meetings = pipeline.read_site(url) or []
+        meetings = pipeline.read_site(site) or []
         seconds = round(time.perf_counter() - start, 1)
 
         # 2) Count the site's AI calls and where each field came from
@@ -344,7 +345,7 @@ def run_sites():
 
         # 3) Save and print it
         results.append({
-            "site": url,
+            "site": site.url,
             "seconds": seconds,
             "aiCalls": len(siteCalls),
             "cost": siteCost,

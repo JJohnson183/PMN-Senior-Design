@@ -1,18 +1,18 @@
 import os
-from models import Meeting
+from models import Meeting, Site
 from pipeline import read_all_sites
 
 
 # Sites to run (uncomment more to try them)
-siteUrls = [
-    "https://kalamazoomi.portal.civicclerk.com",
-    "https://kalamazoocomi.portal.civicclerk.com",
-    # "https://www.oshtemo.org/Boards-Committees/Township-Board/Township-Board-Agenda-Packets",
-    # "https://www.oshtemo.org/Boards-Committees/Planning-Commission/Planning-Commission-Agenda-Packets",
-    # "https://www.oshtemo.org/Boards-Committees/Zoning-Board-of-Appeals/ZBA-Agenda-Packets",
-    # "https://www.oshtemo.org/Boards-Committees/Downtown-Development-Authority/DDA-Agenda-Packets",
-    # "https://www.oshtemo.org/Boards-Committees/Capital-Improvements-Committee/CIC-Agenda-Packets",
-    # "https://www.oshtemo.org/Boards-Committees/South-Drake-Road-Corridor-Improvement-Authority/SoDA-Agenda-Packets",
+sites = [
+    Site("https://kalamazoomi.portal.civicclerk.com", "City of Kalamazoo"),
+    Site("https://kalamazoocomi.portal.civicclerk.com", "Kalamazoo County"),
+    # Site("https://www.oshtemo.org/Boards-Committees/Township-Board/Township-Board-Agenda-Packets", "Oshtemo Township", "Township Board"),
+    # Site("https://www.oshtemo.org/Boards-Committees/Planning-Commission/Planning-Commission-Agenda-Packets", "Oshtemo Township", "Planning Commission"),
+    # Site("https://www.oshtemo.org/Boards-Committees/Zoning-Board-of-Appeals/ZBA-Agenda-Packets", "Oshtemo Township", "Zoning Board of Appeals"),
+    # Site("https://www.oshtemo.org/Boards-Committees/Downtown-Development-Authority/DDA-Agenda-Packets", "Oshtemo Township", "Downtown Development Authority"),
+    # Site("https://www.oshtemo.org/Boards-Committees/Capital-Improvements-Committee/CIC-Agenda-Packets", "Oshtemo Township", "Capital Improvements Committee"),
+    # Site("https://www.oshtemo.org/Boards-Committees/South-Drake-Road-Corridor-Improvement-Authority/SoDA-Agenda-Packets", "Oshtemo Township", "South Drake Road Corridor Improvement Authority"),
 ]
 
 # https://www.ktwp.org/board-of-trustees-meetings/  (Also has multiple other urls)
@@ -41,7 +41,7 @@ def main() -> None:
         print("No ANTHROPIC_API_KEY set, so PDFs use manual extraction only\n")
 
     # 2) Fetch every site's upcoming meetings, with missing info filled from their PDFs
-    meetingsBySite = read_all_sites(siteUrls)
+    meetingsBySite = read_all_sites(sites)
 
     # 3) Print each site's meetings, or that it failed or had none
     for url, meetings in meetingsBySite.items():

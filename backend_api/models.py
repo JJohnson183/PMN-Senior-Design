@@ -2,6 +2,15 @@ import datetime
 from dataclasses import dataclass
 
 
+#=============================== Site ===============================#
+# One site to read, as the caller sends it
+# The committee is only given for plain pages, where each page is one board
+@dataclass
+class Site:
+    url: str
+    municipality: str
+    committee: str | None = None
+
 #============================= Meeting ==============================#
 # One meeting's info (None means not found yet)
 # Location, time and summary are often filled in later from its PDF

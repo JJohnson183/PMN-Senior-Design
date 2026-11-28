@@ -65,10 +65,11 @@ export ANTHROPIC_API_KEY="api-key"
 python main.py
 ```
 
-To check a different website, open `main.py` and change the `testUrl` line near the top:
+To choose which sites run, edit the `sites` list near the top of `main.py`. Each entry is a
+`Site` with the URL, the municipality, and the committee (only for pages that are one board):
 
 ```python
-testUrl = "https://kalamazoomi.portal.civicclerk.com"
+Site("https://kalamazoomi.portal.civicclerk.com", "City of Kalamazoo"),
 ```
 
 ### 6) Save the output to a file (optional)
