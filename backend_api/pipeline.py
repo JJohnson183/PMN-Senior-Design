@@ -3,17 +3,13 @@ from fetchers.civicclerk import CivicClerkFetcher
 from fetchers.html_page import HtmlPageFetcher
 from models import Meeting, Site
 from pdf.agenda_pdf import AgendaPdf
+from utils.dates import in_date_range
 from datetime import date, timedelta
 from concurrent.futures import ThreadPoolExecutor
 
 
 civicClerkCheck = "civicclerk.com"  # Check if the URL is from CivicClerk
-maxDaysAhead = 365  # Dates further out than this are typos (e.g. "2108" for "2018"), not real meetings
 uploadWindowDays = 30  # Undated PDFs uploaded longer ago than this are too old to be an upcoming agenda
-
-# True if the date is from today to maxDaysAhead out
-def in_date_range(day: date, today: date) -> bool:
-    return today <= day <= today + timedelta(days=maxDaysAhead)
 
 #============================= Core Flow ====================================#
 # Pick the kind of fetcher a site needs from its URL (a plain web page unless it's CivicClerk)
@@ -67,15 +63,12 @@ def read_site(site: Site) -> list[Meeting] | None:
         if meeting.committee is None:
             meeting.committee = site.committee
 
-    # 3) Drop meetings dated outside today to a year ahead (undated ones may get a date from their PDF)
-    today = date.today()
-    meetings = [meeting for meeting in meetings if meeting.date is None or in_date_range(meeting.date, today)]
-
-    # 4) Fill missing info from each meeting's PDF (10 at a time to keep it fast)
+    # 3) Fill missing info from each meeting's PDF (10 at a time to keep it fast)
     with ThreadPoolExecutor(max_workers=10) as pool:
         read = sum(pool.map(fill_missing_info, meetings))
 
-    # 5) Drop meetings still undated, or whose PDF date is out of range
+    # 4) Drop meetings still undated, or whose PDF date is out of range (the fetchers already skipped dates out of range)
+    today = date.today()
     upcoming = [meeting for meeting in meetings if meeting.date is not None and in_date_range(meeting.date, today)]
     print(f"Read {read} PDFs, kept {len(upcoming)} of {fetched} meetings (dropped past, undated, or over a year ahead)")
     return upcoming

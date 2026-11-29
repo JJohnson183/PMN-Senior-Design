@@ -1,6 +1,7 @@
 from fetchers.base import Fetcher
 from models import Meeting
 from utils.location import read_location
+from utils.dates import in_date_range
 import requests
 from urllib.parse import urlparse
 from datetime import date, datetime
@@ -21,9 +22,10 @@ class CivicClerkFetcher(Fetcher):
             api = f"https://{tenant}.api.civicclerk.com/v1"
 
             # 2) Get meetings from today onward, following each "next page" link (15 per page)
+            today = date.today()
             events = []
             next_url = f"{api}/Events"
-            params = {"$filter": f"startDateTime ge {date.today()}", "$orderby": "startDateTime"}
+            params = {"$filter": f"startDateTime ge {today}", "$orderby": "startDateTime"}
             try:
                 while next_url:
                     response = requests.get(next_url, params=params, timeout=10)
@@ -39,16 +41,21 @@ class CivicClerkFetcher(Fetcher):
             # 3) Turn each event into a meeting with its available PDF download links (Not all events have pdfs)
             meetings = []
             for event in events:
+                # 3.1) Read the start as written (its "Z" is local time), and skip events outside the date window
+                startAt = datetime.fromisoformat(event["startDateTime"])  # "2026-10-14T18:00:00Z" -> 2026-10-14 18:00
+                if not in_date_range(startAt.date(), today):
+                    continue
+
                 pdf_links = []
                 for file in event.get("publishedFiles", []):
 
-                    # 3.1) Check if the file is a PDF and of the desired type (agenda files), and store the link
+                    # 3.2) Check if the file is a PDF and of the desired type (agenda files), and store the link
                     is_pdf = file.get("url", "").lower().endswith(".pdf")
                     if is_pdf and file.get("type") in civicClerkFileTypes:
                         link = f"{api}/Meetings/GetMeetingFileStream(fileId={file['fileId']},plainText=false)"
                         pdf_links.append(link)
 
-                # 3.2) Join the filled-in address parts into one line, then split it into street, venue and city
+                # 3.3) Join the filled-in address parts into one line, then split it into street, venue and city
                 # "City Hall, 241 W. South Street, Kalamazoo, MI 49007" (address1 and address2 have no fixed order)
                 place = event.get("eventLocation") or {}
                 state_zip = f"{place.get('state') or ''} {place.get('zipCode') or ''}".strip()  # "MI 49007"
@@ -56,14 +63,12 @@ class CivicClerkFetcher(Fetcher):
                 joined = ", ".join(part for part in parts if part)  # Join the non-blank parts
                 location = read_location(joined)  # None if every part is blank
 
-                # 3.3) Link to the meeting's portal page, which opens its agenda (no link until an agenda is posted)
+                # 3.4) Link to the meeting's portal page, which opens its agenda (no link until an agenda is posted)
                 agenda_packet_url = None
                 if pdf_links:
                     agenda_packet_url = f"{portal}/event/{event['id']}/files"
 
-                # 3.4) Keep every event, even without PDFs yet
-                # The "Z" says UTC, but CivicClerk's times are local, so the time is kept as written
-                startAt = datetime.fromisoformat(event["startDateTime"])  # "2026-10-14T18:00:00Z" -> 2026-10-14 18:00
+                # 3.5) Keep every event in the window, even without PDFs yet
                 meeting = Meeting(
                     title=event["eventName"],
                     date=startAt.date(),

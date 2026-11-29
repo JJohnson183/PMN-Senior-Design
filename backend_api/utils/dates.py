@@ -1,5 +1,7 @@
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+
+maxDaysAhead = 365  # Dates further out than this are typos (e.g. "2108" for "2018"), not real meetings
 
 #============================ Dates ==============================#
 
@@ -38,5 +40,11 @@ def extract_date(text: str) -> date | None:
             except ValueError:
                 pass
     return None
+
+#============================ Date window ==============================#
+
+# True if the date is from today to maxDaysAhead out
+def in_date_range(day: date, today: date) -> bool:
+    return today <= day <= today + timedelta(days=maxDaysAhead)
 
 #=====================================================================#

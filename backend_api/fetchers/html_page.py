@@ -1,9 +1,10 @@
 from fetchers.base import Fetcher
 from models import Meeting
-from utils.dates import extract_date
+from utils.dates import extract_date, in_date_range
 import requests
 from bs4 import BeautifulSoup # Used for parsing HTML content for extracting links
 from urllib.parse import urljoin
+from datetime import date
 
 
 #=================================== HTML Page ==============================================#
@@ -18,6 +19,7 @@ class HtmlPageFetcher(Fetcher):
 
             # 2) Parse the HTML content and turn each link that ends with ".pdf" into a meeting
             soup = BeautifulSoup(response.text, 'html.parser')
+            today = date.today()
             meetings = []
             for link in soup.find_all('a', href=True):
                 href = link['href']
@@ -26,7 +28,12 @@ class HtmlPageFetcher(Fetcher):
                     title = link.get_text(strip=True)
                     meeting_date = extract_date(title) or extract_date(href)
 
-                    # 2.2) The PDF is also the agenda link, since it opens in the browser
+                    # 2.2) Skip links dated outside today to a year ahead (undated ones may get a date from their PDF)
+                    is_dated = meeting_date is not None
+                    if is_dated and not in_date_range(meeting_date, today):
+                        continue
+
+                    # 2.3) The PDF is also the agenda link, since it opens in the browser
                     pdf_url = urljoin(url, href)
                     meeting = Meeting(
                         title=title,

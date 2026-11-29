@@ -1,6 +1,6 @@
 import pytest
 import requests
-from datetime import date, time
+from datetime import date, time, timedelta
 from fetchers import civicclerk
 from fetchers.civicclerk import CivicClerkFetcher
 from models import Location
@@ -9,12 +9,18 @@ from models import Location
 #============================ Fake API ==============================#
 
 portalUrl = "https://kalamazoomi.portal.civicclerk.com"
+nextWeek = date.today() + timedelta(days=7)  # Inside the fetcher's date window whenever the tests run
 
-# One event as CivicClerk's API sends it (its "Z" time is local time, not UTC)
+# A start as CivicClerk's API writes it, this many days from today at 6 p.m. (its "Z" time is local time, not UTC)
+def start_in(daysFromToday):
+    day = date.today() + timedelta(days=daysFromToday)
+    return f"{day}T18:00:00Z"
+
+# One event as CivicClerk's API sends it
 sampleEvent = {
     "id": 2541,
     "eventName": "City Commission",
-    "startDateTime": "2026-12-02T18:00:00Z",
+    "startDateTime": start_in(7),
     "publishedFiles": [],
     "eventLocation": {},
 }
@@ -87,12 +93,20 @@ agendaLinkCases = [
     ([{"fileId": 3, "type": "Minutes", "url": "minutes.pdf"}], None), # Only files that aren't an agenda
 ]
 
+# Events outside today to a year ahead are skipped: (start, kept)
+dateWindowCases = [
+    (start_in(-1),  False),  # Yesterday
+    (start_in(0),   True),   # Today
+    (start_in(365), True),   # Last day of the window
+    (start_in(366), False),  # One day past it, which the API doesn't stop
+]
+
 class TestCivicClerkFetcher:
     # The start time is kept as written, so 18:00 stays 18:00 and isn't shifted from UTC
     def test_keeps_start_time(self, monkeypatch):
         use_fake_api(monkeypatch, [sampleEvent])
         meetings = CivicClerkFetcher().fetch(portalUrl)
-        assert meetings[0].date == date(2026, 12, 2)
+        assert meetings[0].date == nextWeek
         assert meetings[0].time == time(18, 0)
 
     # Only agenda PDFs are kept, so minutes and other files are never read as an agenda
@@ -120,6 +134,13 @@ class TestCivicClerkFetcher:
         use_fake_api(monkeypatch, [make_event(publishedFiles=files)])
         meetings = CivicClerkFetcher().fetch(portalUrl)
         assert meetings[0].agenda_packet_url == expected
+
+    # Each start in dateWindowCases is kept or skipped as expected, so only upcoming meetings go on
+    @pytest.mark.parametrize("start, kept", dateWindowCases)
+    def test_skips_events_outside_window(self, monkeypatch, start, kept):
+        use_fake_api(monkeypatch, [make_event(startDateTime=start)])
+        meetings = CivicClerkFetcher().fetch(portalUrl)
+        assert (len(meetings) == 1) == kept
 
     # A failed later page keeps the meetings already fetched, so one bad page doesn't lose a whole site
     def test_keeps_earlier_pages_on_error(self, monkeypatch):
