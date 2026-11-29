@@ -37,7 +37,7 @@ class FakeFetcher:
     def __init__(self, meetings):
         self.meetings = meetings
 
-    def fetch(self, url):
+    def safe_fetch(self, url):
         return self.meetings
 
 # A meeting a week out with no PDFs, so read_site keeps it and reads nothing

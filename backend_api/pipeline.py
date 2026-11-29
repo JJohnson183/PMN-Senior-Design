@@ -1,4 +1,4 @@
-from fetchers.base import Fetcher
+from fetchers.base_fetcher import Fetcher
 from fetchers.civicclerk import CivicClerkFetcher
 from fetchers.html_page import HtmlPageFetcher
 from models import Meeting, Site
@@ -45,7 +45,7 @@ def fill_missing_info(meeting: Meeting) -> bool:
 # Fetch a site's meetings, fill missing info from their PDFs, and keep only upcoming ones
 def read_site(site: Site) -> list[Meeting] | None:
     # 1) Pick the fetcher (CivicClerk or HTML) and fetch the meetings
-    meetings = pick_fetcher(site.url).fetch(site.url)
+    meetings = pick_fetcher(site.url).safe_fetch(site.url)
     if not meetings:
         return meetings
     fetched = len(meetings)

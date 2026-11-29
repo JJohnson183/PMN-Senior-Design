@@ -1,4 +1,4 @@
-from fetchers.base import Fetcher
+from fetchers.base_fetcher import Fetcher
 from models import Meeting
 from utils.dates import extract_date, in_date_range
 from utils.fingerprint import fingerprint
@@ -41,63 +41,59 @@ def read_file_info(pdf_url: str) -> tuple[str | None, date | None]:
 # A plain web page that lists agenda PDF links (doesn't work for ones that load content dynamically with JavaScript)
 class HtmlPageFetcher(Fetcher):
     # Fetch all PDF links from the page, one meeting per link
-    def fetch(self, url: str) -> list[Meeting] | None:
-        try:
-            # 1) Fetch the webpage content (HTML)
-            response = requests.get(url, timeout=10)
-            response.raise_for_status()
+    def fetch(self, url: str) -> list[Meeting]:
+        # 1) Fetch the webpage content (HTML)
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
 
-            # 2) Collect each link that ends with ".pdf", with its text and date
-            soup = BeautifulSoup(response.text, 'html.parser')
-            today = date.today()
-            links = []
-            for link in soup.find_all('a', href=True):
-                href = link['href']
-                if href.lower().endswith('.pdf'):
-                    # 2.1) Date from the link text, otherwise the file name
-                    title = link.get_text(strip=True)
-                    meeting_date = extract_date(title) or extract_date(href)
+        # 2) Collect each link that ends with ".pdf", with its text and date
+        soup = BeautifulSoup(response.text, 'html.parser')
+        today = date.today()
+        links = []
+        for link in soup.find_all('a', href=True):
+            href = link['href']
+            if href.lower().endswith('.pdf'):
+                # 2.1) Date from the link text, otherwise the file name
+                title = link.get_text(strip=True)
+                meeting_date = extract_date(title) or extract_date(href)
 
-                    # 2.2) Skip links dated outside today to a year ahead (undated ones may get a date from their PDF)
-                    is_dated = meeting_date is not None
-                    if is_dated and not in_date_range(meeting_date, today):
-                        continue
-                    links.append({"title": title, "date": meeting_date, "pdf_url": urljoin(url, href)})
-
-            # 3) Read each kept PDF's stamp and upload date, several at a time
-            pdf_urls = [link["pdf_url"] for link in links]
-            with ThreadPoolExecutor(max_workers=headerWorkers) as pool:
-                file_infos = list(pool.map(read_file_info, pdf_urls))
-
-            # 4) Turn each link into a meeting
-            oldest_upload = today - timedelta(days=uploadWindowDays)
-            meetings = []
-            for link, file_info in zip(links, file_infos):
-                stamp, uploaded = file_info
-
-                # 4.1) Skip undated files uploaded too long ago to be an upcoming agenda (kept if the server doesn't say)
-                is_undated = link["date"] is None
-                is_old_upload = uploaded is not None and uploaded < oldest_upload
-                if is_undated and is_old_upload:
+                # 2.2) Skip links dated outside today to a year ahead (undated ones may get a date from their PDF)
+                is_dated = meeting_date is not None
+                if is_dated and not in_date_range(meeting_date, today):
                     continue
+                links.append({"title": title, "date": meeting_date, "pdf_url": urljoin(url, href)})
 
-                # 4.2) The PDF is also the agenda link, since it opens in the browser
-                entry = {"pdf_url": link["pdf_url"], "link_text": link["title"], "file_stamp": stamp}
-                meeting = Meeting(
-                    id=self.make_id(entry),
-                    version=self.make_version(entry),
-                    title=link["title"],
-                    date=link["date"],
-                    pdf_links=[link["pdf_url"]],
-                    agenda_packet_url=link["pdf_url"],
-                )
-                meetings.append(meeting)
+        # 3) Read each kept PDF's stamp and upload date, several at a time
+        pdf_urls = [link["pdf_url"] for link in links]
+        with ThreadPoolExecutor(max_workers=headerWorkers) as pool:
+            file_infos = list(pool.map(read_file_info, pdf_urls))
 
-            # 5) Return the list of meetings
-            return meetings
-        except Exception as e:
-            print(f"Error fetching {url}: {e}")
-            return None
+        # 4) Turn each link into a meeting
+        oldest_upload = today - timedelta(days=uploadWindowDays)
+        meetings = []
+        for link, file_info in zip(links, file_infos):
+            stamp, uploaded = file_info
+
+            # 4.1) Skip undated files uploaded too long ago to be an upcoming agenda (kept if the server doesn't say)
+            is_undated = link["date"] is None
+            is_old_upload = uploaded is not None and uploaded < oldest_upload
+            if is_undated and is_old_upload:
+                continue
+
+            # 4.2) The PDF is also the agenda link, since it opens in the browser
+            entry = {"pdf_url": link["pdf_url"], "link_text": link["title"], "file_stamp": stamp}
+            meeting = Meeting(
+                id=self.make_id(entry),
+                version=self.make_version(entry),
+                title=link["title"],
+                date=link["date"],
+                pdf_links=[link["pdf_url"]],
+                agenda_packet_url=link["pdf_url"],
+            )
+            meetings.append(meeting)
+
+        # 5) Return the list of meetings
+        return meetings
 
     #======================== Meeting ID and version ========================#
 
