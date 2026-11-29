@@ -152,3 +152,78 @@ class TestCivicClerkFetcher:
         assert len(meetings) == 1
 
 #=====================================================================#
+#============================ ID and version ==============================#
+
+countyPortalUrl = "https://kalamazoocomi.portal.civicclerk.com"
+agendaFile = {"fileId": 1, "type": "Agenda", "url": "agenda.pdf", "publishOn": "2026-11-25T13:46:00Z"}
+packetFile = {"fileId": 2, "type": "Agenda Packet", "url": "packet.pdf", "publishOn": "2026-11-26T09:00:00Z"}
+minutesFile = {"fileId": 3, "type": "Minutes", "url": "minutes.pdf", "publishOn": "2026-12-10T09:00:00Z"}
+
+# The one meeting fetched from a portal whose API sends just this event
+def fetch_one(monkeypatch, event, url=portalUrl):
+    use_fake_api(monkeypatch, [event])
+    return CivicClerkFetcher().fetch(url)[0]
+
+# Edits to an event that keep its number: (changes)
+eventEditCases = [
+    {"eventName": "City Commission (Rescheduled)"},
+    {"startDateTime": start_in(8)},
+    {"eventLocation": place("241 W. South Street")},
+    {"publishedFiles": [agendaFile]},
+]
+
+class TestMakeId:
+    # Each edit in eventEditCases keeps the ID, so an edited event is still the same meeting
+    @pytest.mark.parametrize("changes", eventEditCases)
+    def test_edit_keeps_id(self, monkeypatch, changes):
+        before = fetch_one(monkeypatch, sampleEvent)
+        after = fetch_one(monkeypatch, make_event(**changes))
+        assert after.id == before.id
+
+    # Another event number gives a new ID, so two meetings on one portal never share one
+    def test_other_event_new_id(self, monkeypatch):
+        first = fetch_one(monkeypatch, sampleEvent)
+        other = fetch_one(monkeypatch, make_event(id=2542))
+        assert other.id != first.id
+
+    # The same event number on another portal gives a new ID, so City and County meetings never share one
+    def test_other_portal_new_id(self, monkeypatch):
+        city = fetch_one(monkeypatch, sampleEvent)
+        county = fetch_one(monkeypatch, sampleEvent, countyPortalUrl)
+        assert county.id != city.id
+
+versionBase = make_event(publishedFiles=[agendaFile])
+
+# Changes a reader would notice, each giving a new version: (changes)
+versionChangeCases = [
+    {"eventName": "City Commission (Rescheduled)"},
+    {"startDateTime": start_in(8)},
+    {"eventLocation": place("241 W. South Street")},
+    {"publishedFiles": [agendaFile, packetFile]},                                # Packet added
+    {"publishedFiles": [dict(agendaFile, publishOn="2026-11-27T08:00:00Z")]},    # Agenda posted again
+]
+
+class TestMakeVersion:
+    # Each change in versionChangeCases gives a new version, so the meeting is read again
+    @pytest.mark.parametrize("changes", versionChangeCases)
+    def test_change_new_version(self, monkeypatch, changes):
+        changedEvent = dict(versionBase)
+        changedEvent.update(changes)
+
+        before = fetch_one(monkeypatch, versionBase)
+        after = fetch_one(monkeypatch, changedEvent)
+        assert after.version != before.version
+
+    # Minutes added later keep the version, since only agenda files can change what is read
+    def test_minutes_keep_version(self, monkeypatch):
+        before = fetch_one(monkeypatch, versionBase)
+        after = fetch_one(monkeypatch, make_event(publishedFiles=[agendaFile, minutesFile]))
+        assert after.version == before.version
+
+    # The same files in another order keep the version, so an API listing them differently doesn't count as a change
+    def test_file_order_keeps_version(self, monkeypatch):
+        before = fetch_one(monkeypatch, make_event(publishedFiles=[agendaFile, packetFile]))
+        after = fetch_one(monkeypatch, make_event(publishedFiles=[packetFile, agendaFile]))
+        assert after.version == before.version
+
+#=====================================================================#

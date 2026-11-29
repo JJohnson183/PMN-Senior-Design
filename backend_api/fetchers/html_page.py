@@ -1,11 +1,41 @@
 from fetchers.base import Fetcher
 from models import Meeting
 from utils.dates import extract_date, in_date_range
+from utils.fingerprint import fingerprint
 import requests
 from bs4 import BeautifulSoup # Used for parsing HTML content for extracting links
 from urllib.parse import urljoin
-from datetime import date
+from datetime import date, timedelta
+from email.utils import parsedate_to_datetime
+from concurrent.futures import ThreadPoolExecutor
 
+
+uploadWindowDays = 30  # Undated PDFs uploaded longer ago than this are too old to be an upcoming agenda
+headerWorkers = 10     # Header requests sent at once, one at a time is slow
+
+#============================= File info ==============================#
+
+# A PDF's stamp (ETag, or Last-Modified) and upload date, read from its headers without downloading it
+def read_file_info(pdf_url: str) -> tuple[str | None, date | None]:
+    # 1) Ask for the headers only
+    try:
+        response = requests.head(pdf_url, timeout=10, allow_redirects=True)
+    except requests.RequestException:
+        return None, None
+    etag = response.headers.get("ETag")
+    modified = response.headers.get("Last-Modified")
+
+    # 2) Prefer the ETag, a code for the file's content, over Last-Modified, which is only when it was saved
+    stamp = etag or modified
+
+    # 3) Turn Last-Modified into the upload date ("Sun, 29 Nov 2026 14:02:11 GMT" -> 2026-11-29), or None if it can't be read
+    uploaded = None
+    if modified:
+        try:
+            uploaded = parsedate_to_datetime(modified).date()
+        except (ValueError, TypeError):
+            pass
+    return stamp, uploaded
 
 #=================================== HTML Page ==============================================#
 # A plain web page that lists agenda PDF links (doesn't work for ones that load content dynamically with JavaScript)
@@ -17,10 +47,10 @@ class HtmlPageFetcher(Fetcher):
             response = requests.get(url, timeout=10)
             response.raise_for_status()
 
-            # 2) Parse the HTML content and turn each link that ends with ".pdf" into a meeting
+            # 2) Collect each link that ends with ".pdf", with its text and date
             soup = BeautifulSoup(response.text, 'html.parser')
             today = date.today()
-            meetings = []
+            links = []
             for link in soup.find_all('a', href=True):
                 href = link['href']
                 if href.lower().endswith('.pdf'):
@@ -32,19 +62,49 @@ class HtmlPageFetcher(Fetcher):
                     is_dated = meeting_date is not None
                     if is_dated and not in_date_range(meeting_date, today):
                         continue
+                    links.append({"title": title, "date": meeting_date, "pdf_url": urljoin(url, href)})
 
-                    # 2.3) The PDF is also the agenda link, since it opens in the browser
-                    pdf_url = urljoin(url, href)
-                    meeting = Meeting(
-                        title=title,
-                        date=meeting_date,
-                        pdf_links=[pdf_url],
-                        agenda_packet_url=pdf_url,
-                    )
-                    meetings.append(meeting)
+            # 3) Read each kept PDF's stamp and upload date, several at a time
+            pdf_urls = [link["pdf_url"] for link in links]
+            with ThreadPoolExecutor(max_workers=headerWorkers) as pool:
+                file_infos = list(pool.map(read_file_info, pdf_urls))
 
-            # 3) Return the list of meetings
+            # 4) Turn each link into a meeting
+            oldest_upload = today - timedelta(days=uploadWindowDays)
+            meetings = []
+            for link, file_info in zip(links, file_infos):
+                stamp, uploaded = file_info
+
+                # 4.1) Skip undated files uploaded too long ago to be an upcoming agenda (kept if the server doesn't say)
+                is_undated = link["date"] is None
+                is_old_upload = uploaded is not None and uploaded < oldest_upload
+                if is_undated and is_old_upload:
+                    continue
+
+                # 4.2) The PDF is also the agenda link, since it opens in the browser
+                entry = {"pdf_url": link["pdf_url"], "link_text": link["title"], "file_stamp": stamp}
+                meeting = Meeting(
+                    id=self.make_id(entry),
+                    version=self.make_version(entry),
+                    title=link["title"],
+                    date=link["date"],
+                    pdf_links=[link["pdf_url"]],
+                    agenda_packet_url=link["pdf_url"],
+                )
+                meetings.append(meeting)
+
+            # 5) Return the list of meetings
             return meetings
         except Exception as e:
             print(f"Error fetching {url}: {e}")
             return None
+
+    #======================== Meeting ID and version ========================#
+
+    # The PDF link, since a plain page gives its meetings no other number
+    def make_id(self, entry: dict) -> str:
+        return fingerprint([entry["pdf_url"]])
+
+    # The link text and the file's stamp, so a renamed link or a replaced file counts as a change
+    def make_version(self, entry: dict) -> str:
+        return fingerprint([entry["link_text"], entry["file_stamp"]])

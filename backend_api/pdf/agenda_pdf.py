@@ -1,8 +1,6 @@
 import requests
 import threading
 import pypdfium2 as pdfium # Used for reading the text out of PDF files
-from datetime import date
-from email.utils import parsedate_to_datetime
 from pdf.header_rules import extract_meeting_info
 from pdf.ai_extraction import extract_with_ai
 from utils.location import read_location
@@ -11,20 +9,11 @@ from utils.location import read_location
 pdfiumLock = threading.Lock()  # PDFium can't read PDFs on two threads at once
 
 #============================= Agenda PDF ==============================#
-# One agenda PDF online: when it was uploaded, its text, and the meeting info in it
+# One agenda PDF online: its text, and the meeting info in it
 class AgendaPdf:
     # Store the PDF's link (nothing is downloaded until a method needs it)
     def __init__(self, url: str) -> None:
         self.url = url
-
-    # Upload date from the server's "Last-Modified" header, or None if the server doesn't say
-    def upload_date(self) -> date | None:
-        try:
-            response = requests.head(self.url, timeout=10, allow_redirects=True)  # Headers only, no download
-            uploaded = response.headers.get("Last-Modified")
-            return parsedate_to_datetime(uploaded).date() if uploaded else None
-        except (requests.RequestException, ValueError, TypeError):
-            return None
 
     # Extract the text from the PDF file (None if it can't be downloaded or read)
     def extract_text(self) -> str | None:

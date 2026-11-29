@@ -2,6 +2,7 @@ from fetchers.base import Fetcher
 from models import Meeting
 from utils.location import read_location
 from utils.dates import in_date_range
+from utils.fingerprint import fingerprint
 import requests
 from urllib.parse import urlparse
 from datetime import date, datetime
@@ -47,13 +48,15 @@ class CivicClerkFetcher(Fetcher):
                     continue
 
                 pdf_links = []
+                agenda_files = []
                 for file in event.get("publishedFiles", []):
 
-                    # 3.2) Check if the file is a PDF and of the desired type (agenda files), and store the link
+                    # 3.2) Check if the file is a PDF and of the desired type (agenda files), and store it and its link
                     is_pdf = file.get("url", "").lower().endswith(".pdf")
                     if is_pdf and file.get("type") in civicClerkFileTypes:
                         link = f"{api}/Meetings/GetMeetingFileStream(fileId={file['fileId']},plainText=false)"
                         pdf_links.append(link)
+                        agenda_files.append(file)
 
                 # 3.3) Join the filled-in address parts into one line, then split it into street, venue and city
                 # "City Hall, 241 W. South Street, Kalamazoo, MI 49007" (address1 and address2 have no fixed order)
@@ -68,8 +71,11 @@ class CivicClerkFetcher(Fetcher):
                 if pdf_links:
                     agenda_packet_url = f"{portal}/event/{event['id']}/files"
 
-                # 3.5) Keep every event in the window, even without PDFs yet
+                # 3.5) Keep every event in the window, even without PDFs yet, with its ID and version
+                entry = {"tenant": tenant, "event": event, "location_line": joined, "agenda_files": agenda_files}
                 meeting = Meeting(
+                    id=self.make_id(entry),
+                    version=self.make_version(entry),
                     title=event["eventName"],
                     date=startAt.date(),
                     pdf_links=pdf_links,
@@ -84,3 +90,22 @@ class CivicClerkFetcher(Fetcher):
         except Exception as e:
             print(f"Error processing CivicClerk data: {e}")
             return None
+
+    #======================== Meeting ID and version ========================#
+
+    # The portal's tenant and the event's number, which stay the same when the event is edited
+    def make_id(self, entry: dict) -> str:
+        return fingerprint([entry["tenant"], str(entry["event"]["id"])])
+
+    # The event's name, start and location, and each agenda file's ID and posting time
+    def make_version(self, entry: dict) -> str:
+        # 1) The event's own fields
+        event = entry["event"]
+        parts = [event["eventName"], event["startDateTime"], entry["location_line"]]
+
+        # 2) Each agenda file in fileId order, so the same files listed in another order give the same version
+        files = sorted(entry["agenda_files"], key=lambda file: file["fileId"])
+        for file in files:
+            parts.append(str(file["fileId"]))
+            parts.append(file.get("publishOn")) # Append None if the field is missing
+        return fingerprint(parts)

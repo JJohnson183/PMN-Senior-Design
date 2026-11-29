@@ -4,12 +4,11 @@ from fetchers.html_page import HtmlPageFetcher
 from models import Meeting, Site
 from pdf.agenda_pdf import AgendaPdf
 from utils.dates import in_date_range
-from datetime import date, timedelta
+from datetime import date
 from concurrent.futures import ThreadPoolExecutor
 
 
 civicClerkCheck = "civicclerk.com"  # Check if the URL is from CivicClerk
-uploadWindowDays = 30  # Undated PDFs uploaded longer ago than this are too old to be an upcoming agenda
 
 #============================= Core Flow ====================================#
 # Pick the kind of fetcher a site needs from its URL (a plain web page unless it's CivicClerk)
@@ -24,14 +23,8 @@ def fill_missing_info(meeting: Meeting) -> bool:
     if not meeting.has_pdfs() or None not in (meeting.date, meeting.location, meeting.time, meeting.summary):
         return False
 
-    # 2) Undated: skip files uploaded too long ago to be an upcoming agenda (read it if the server doesn't say)
+    # 2) Read the PDF and extract info (a crash only loses this meeting's PDF info)
     pdf = AgendaPdf(meeting.pdf_links[0])
-    if meeting.date is None:
-        uploaded = pdf.upload_date()
-        if uploaded and uploaded < date.today() - timedelta(days=uploadWindowDays):
-            return False
-
-    # 3) Read the PDF and extract info (a crash only loses this meeting's PDF info)
     try:
         info = pdf.meeting_info()
     except Exception as error:
@@ -40,13 +33,13 @@ def fill_missing_info(meeting: Meeting) -> bool:
     if info is None:
         return False
 
-    # 4) Fill in any missing info from the PDF
+    # 3) Fill in any missing info from the PDF
     meeting.date = meeting.date or info["date"]
     meeting.location = meeting.location or info["location"]
     meeting.time = meeting.time or info["time"]
     meeting.summary = meeting.summary or info["summary"]
 
-    # 5) Return True if the meeting was successfully updated
+    # 4) Return True if the meeting was successfully updated
     return True
 
 # Fetch a site's meetings, fill missing info from their PDFs, and keep only upcoming ones
