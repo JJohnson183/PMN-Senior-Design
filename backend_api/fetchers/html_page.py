@@ -13,6 +13,32 @@ from concurrent.futures import ThreadPoolExecutor
 uploadWindowDays = 30  # Undated PDFs uploaded longer ago than this are too old to be an upcoming agenda
 headerWorkers = 10     # Header requests sent at once, one at a time is slow
 
+#============================= Page links ==============================#
+
+# The page's PDF links with their text and date, leaving out ones dated outside the window
+def find_pdf_links(html: str, page_url: str, today: date) -> list[dict]:
+    # 1) Read the HTML into tags that can be searched
+    soup = BeautifulSoup(html, 'html.parser') 
+    links = []
+
+    # 2) Find all the links on the page and loop through them
+    for link in soup.find_all('a', href=True):
+        # 2.1) Skip links that aren't PDFs
+        href = link['href']
+        if not href.lower().endswith('.pdf'):
+            continue
+
+        # 2.2) Date from the link text, else the file name
+        title = link.get_text(strip=True)
+        meeting_date = extract_date(title) or extract_date(href)
+
+        # 2.3) Skip dated links outside the window (undated ones may get a date from their PDF)
+        is_dated = meeting_date is not None
+        if is_dated and not in_date_range(meeting_date, today):
+            continue
+        links.append({"title": title, "date": meeting_date, "pdf_url": urljoin(page_url, href)})
+    return links
+
 #============================= File info ==============================#
 
 # A PDF's stamp (ETag, or Last-Modified) and upload date, read from its headers without downloading it
@@ -46,22 +72,9 @@ class HtmlPageFetcher(Fetcher):
         response = requests.get(url, timeout=10)
         response.raise_for_status()
 
-        # 2) Collect each link that ends with ".pdf", with its text and date
-        soup = BeautifulSoup(response.text, 'html.parser')
+        # 2) Collect each PDF link with its text and date
         today = date.today()
-        links = []
-        for link in soup.find_all('a', href=True):
-            href = link['href']
-            if href.lower().endswith('.pdf'):
-                # 2.1) Date from the link text, otherwise the file name
-                title = link.get_text(strip=True)
-                meeting_date = extract_date(title) or extract_date(href)
-
-                # 2.2) Skip links dated outside today to a year ahead (undated ones may get a date from their PDF)
-                is_dated = meeting_date is not None
-                if is_dated and not in_date_range(meeting_date, today):
-                    continue
-                links.append({"title": title, "date": meeting_date, "pdf_url": urljoin(url, href)})
+        links = find_pdf_links(response.text, url, today)
 
         # 3) Read each kept PDF's stamp and upload date, several at a time
         pdf_urls = [link["pdf_url"] for link in links]
@@ -79,21 +92,23 @@ class HtmlPageFetcher(Fetcher):
             is_old_upload = uploaded is not None and uploaded < oldest_upload
             if is_undated and is_old_upload:
                 continue
-
-            # 4.2) The PDF is also the agenda link, since it opens in the browser
-            entry = {"pdf_url": link["pdf_url"], "link_text": link["title"], "file_stamp": stamp}
-            meeting = Meeting(
-                id=self.make_id(entry),
-                version=self.make_version(entry),
-                title=link["title"],
-                date=link["date"],
-                pdf_links=[link["pdf_url"]],
-                agenda_packet_url=link["pdf_url"],
-            )
-            meetings.append(meeting)
+            meetings.append(self.make_meeting(link, stamp))
 
         # 5) Return the list of meetings
         return meetings
+
+    # Turn one PDF link into a meeting with its ID and version
+    def make_meeting(self, link: dict, stamp: str | None) -> Meeting:
+        # The PDF is also the agenda link, since it opens in the browser
+        entry = {"pdf_url": link["pdf_url"], "link_text": link["title"], "file_stamp": stamp}
+        return Meeting(
+            id=self.make_id(entry),
+            version=self.make_version(entry),
+            title=link["title"],
+            date=link["date"],
+            pdf_links=[link["pdf_url"]],
+            agenda_packet_url=link["pdf_url"],
+        )
 
     #======================== Meeting ID and version ========================#
 

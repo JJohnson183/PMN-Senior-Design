@@ -142,6 +142,14 @@ class TestCivicClerkFetcher:
         meetings = CivicClerkFetcher().fetch(portalUrl)
         assert (len(meetings) == 1) == kept
 
+    # An event outside the window is skipped before its other fields are read, so one odd far-off event can't fail the site
+    def test_skips_far_event_before_reading_it(self, monkeypatch):
+        farEvent = make_event(startDateTime=start_in(366))
+        del farEvent["id"]
+        use_fake_api(monkeypatch, [farEvent])
+        meetings = CivicClerkFetcher().fetch(portalUrl)
+        assert meetings == []
+
     # A failed later page keeps the meetings already fetched, so one bad page doesn't lose a whole site
     def test_keeps_earlier_pages_on_error(self, monkeypatch):
         # page 1 holds one meeting, and page 2 fails
