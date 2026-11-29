@@ -97,6 +97,7 @@ call the AI, so they need no key and cost nothing.
   - Only gets meetings from today onward.
   - Only keeps "Agenda" and "Agenda Packet" PDFs.
   - Takes the title, date, time and location from the API. Keeps every meeting, even ones without PDFs yet.
+  - Splits the location into street, venue (a hall or room), city, state and zip. Text that isn't the street or the city line goes in the venue.
   - The agenda link opens the meeting's portal page on its Agenda (or the Agenda Packet if there's no Agenda). Meetings with no agenda posted yet get no link.
 - **Other sites** (Oshtemo Township, ect): reads the webpage and turns each link ending in `.pdf` into a meeting.
   - Date comes from the link text, otherwise the file name.
@@ -114,6 +115,7 @@ Drops meetings before today or more than a year ahead (a year ahead is likely a 
 - Undated PDFs uploaded more than 30 days ago are skipped as too old to be upcoming.
 - Sends the first 3 pages to the AI for the date, time, location and a summary. Each answer is checked (a real date and time, length limits).
 - If the AI fails, or leaves a field empty, or a field fails its check, manual extraction fills it. Manual extraction only reads page 1 above the first agenda item (e.g. "1. Call to Order").
+- The location from the PDF is the AI's if it found one, otherwise manual extraction's. In both cases it's split into street, venue, city, state and zip, like CivicClerk's does.
 - Only fills empty fields. Never replaces what came from the site.
 - Reads 10 PDFs at a time to keep it fast.
 

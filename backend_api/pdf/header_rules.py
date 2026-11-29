@@ -1,6 +1,7 @@
 import re
 from datetime import time
 from utils.dates import extract_date
+from utils.location import streetPattern
 
 
 #============================ Patterns ==============================#
@@ -13,11 +14,6 @@ minuteDigits = r"(?::([0-5]\d))?"  # Optional, ":30"
 timePattern = re.compile(
     rf"\b(?:{hourDigits}{minuteDigits}\s*(?:([ap])\.?\s*m\.?)?\s*[-–]\s*)?"  # Range start: "6:00-", "11 a.m. – "
     rf"{hourDigits}{minuteDigits}\s*([ap])\.?\s*m\b\.?", re.I)
-
-# Street addresses: "241 West South Street", "612 N. Park St."
-streetPattern = re.compile(
-    r"\b\d{2,5}\s+(?:[NSEW]\.?\s+|North\s+|South\s+|East\s+|West\s+)?[A-Za-z]+(?:\s+[A-Za-z]+)?\s+"
-    r"(?:Street|St|Avenue|Ave|Drive|Dr|Road|Rd|Way|Parkway|Pkwy|Boulevard|Blvd|Lane|Ln|Court|Ct)\b", re.I)
 
 # A "City, ST 12345" line
 cityLinePattern = re.compile(r"^[A-Za-z .]+,\s*[A-Z]{2}\s+\d{5}(?:-\d{4})?$")

@@ -5,6 +5,7 @@ from datetime import date
 from email.utils import parsedate_to_datetime
 from pdf.header_rules import extract_meeting_info
 from pdf.ai_extraction import extract_with_ai
+from utils.location import read_location
 
 
 pdfiumLock = threading.Lock()  # PDFium can't read PDFs on two threads at once
@@ -55,15 +56,17 @@ class AgendaPdf:
         if text is None:
             return None
         manual = extract_meeting_info(text)
+        manual["location"] = read_location(manual["location"])  # One line of text -> its parts
 
         # 2) Extract information from the pdfs with AI
         ai = extract_with_ai(text, self.url)
         if ai is None:
             manual["summary"] = None
             return manual
+        aiLocation = read_location(ai["location"]) # break up the location line
 
         # 3) Use the AI results and the manual extraction results for empty or failed fields (failed ones are empty)
-        info = {"date": ai["date"], "location": ai["location"], "time": ai["time"], "summary": ai["summary"]}
+        info = {"date": ai["date"], "location": aiLocation, "time": ai["time"], "summary": ai["summary"]}
         for name in ("date", "location", "time"):
             if info[name] is None:
                 info[name] = manual[name]

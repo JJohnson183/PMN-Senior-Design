@@ -11,6 +11,16 @@ class Site:
     municipality: str
     committee: str | None = None
 
+#============================= Location =============================#
+# Where a meeting is held, split into parts (None means not given)
+@dataclass
+class Location:
+    street: str | None = None   # "241 W. South Street"
+    venue: str | None = None    # "City Commission Chambers", "Room 207A", "VIRTUAL ZOOM MEETING"
+    city: str | None = None
+    state: str | None = None    # Two letter abbreviations like "MI"
+    zip: str | None = None
+
 #============================= Meeting ==============================#
 # One meeting's info (None means not found yet)
 # Location, time and summary are often filled in later from its PDF
@@ -19,7 +29,7 @@ class Meeting:
     title: str
     date: datetime.date | None
     pdf_links: list[str]
-    location: str | None = None
+    location: Location | None = None
     time: datetime.time | None = None
     summary: str | None = None
     agenda_packet_url: str | None = None  # The page a reader opens to see the agenda, None until one is posted

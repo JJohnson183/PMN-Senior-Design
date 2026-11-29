@@ -1,5 +1,6 @@
 from fetchers.base import Fetcher
 from models import Meeting
+from utils.location import read_location
 import requests
 from urllib.parse import urlparse
 from datetime import date, datetime
@@ -47,11 +48,13 @@ class CivicClerkFetcher(Fetcher):
                         link = f"{api}/Meetings/GetMeetingFileStream(fileId={file['fileId']},plainText=false)"
                         pdf_links.append(link)
 
-                # 3.2) Join the filled-in address parts: "City Hall, 241 W. South Street, Kalamazoo, MI 49007"
+                # 3.2) Join the filled-in address parts into one line, then split it into street, venue and city
+                # "City Hall, 241 W. South Street, Kalamazoo, MI 49007" (address1 and address2 have no fixed order)
                 place = event.get("eventLocation") or {}
                 state_zip = f"{place.get('state') or ''} {place.get('zipCode') or ''}".strip()  # "MI 49007"
                 parts = [place.get("address1"), place.get("address2"), place.get("city"), state_zip]
-                location = ", ".join(part for part in parts if part) or None  # Join the non-blank parts, None if all are blank
+                joined = ", ".join(part for part in parts if part)  # Join the non-blank parts
+                location = read_location(joined)  # None if every part is blank
 
                 # 3.3) Link to the meeting's portal page, which opens its agenda (no link until an agenda is posted)
                 agenda_packet_url = None

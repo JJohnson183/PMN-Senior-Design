@@ -3,6 +3,7 @@ import requests
 from datetime import date, time
 from fetchers import civicclerk
 from fetchers.civicclerk import CivicClerkFetcher
+from models import Location
 
 #=====================================================================#
 #============================ Fake API ==============================#
@@ -66,12 +67,17 @@ def use_fake_api(monkeypatch, *pages):
 #=====================================================================#
 #============================ Fetch ==============================#
 
-# Address parts are joined without blanks, and no parts gives None so the PDF can fill it: (location, expected)
+# Address parts are split into street, venue and city, and no parts gives None so the PDF can fill it: (location, expected)
 locationCases = [
-    (place("241 W. South Street", city="Kalamazoo", state="MI", zipCode="49007"), "241 W. South Street, Kalamazoo, MI 49007"),
-    (place(city="Kalamazoo", state="MI"), "Kalamazoo, MI"),   # Blank parts skipped
-    (place(), None),                                          # Every part blank
-    (None, None),                                             # No location at all
+    (place("241 W. South Street", city="Kalamazoo", state="MI", zipCode="49007"),
+     Location(street="241 W. South Street", city="Kalamazoo", state="MI", zip="49007")),
+    (place("Kalamazoo City Hall", "241 W. South Street", "Kalamazoo", "Michigan", "49007"),   # Venue then street, state spelled out
+     Location(street="241 W. South Street", venue="Kalamazoo City Hall", city="Kalamazoo", state="MI", zip="49007")),
+    (place("201 W Kalamazoo Ave", "Room 207-A", "Kalamazoo", "MI", "49007"),                  # Street then room
+     Location(street="201 W Kalamazoo Ave", venue="Room 207-A", city="Kalamazoo", state="MI", zip="49007")),
+    (place(city="Kalamazoo", state="MI"), Location(city="Kalamazoo", state="MI")),           # Blank parts skipped
+    (place(), None),                                                                          # Every part blank
+    (None, None),                                                                             # No location at all
 ]
 
 # An agenda PDF links the meeting's portal page, and no agenda gives no link: (files, expected)
@@ -101,9 +107,9 @@ class TestCivicClerkFetcher:
         meetings = CivicClerkFetcher().fetch(portalUrl)
         assert meetings[0].pdf_links == [file_link(1), file_link(2)]
 
-    # Each address in locationCases is joined as expected
+    # Each address in locationCases is split as expected, whichever order address1 and address2 come in
     @pytest.mark.parametrize("location, expected", locationCases)
-    def test_joins_location(self, monkeypatch, location, expected):
+    def test_splits_location(self, monkeypatch, location, expected):
         use_fake_api(monkeypatch, [make_event(eventLocation=location)])
         meetings = CivicClerkFetcher().fetch(portalUrl)
         assert meetings[0].location == expected
