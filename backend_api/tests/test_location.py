@@ -14,8 +14,19 @@ streetCases = [
     ("Expo Center, 2900 Lake St, Kalamazoo, MI 49048",       "2900 Lake St"),           # No direction
     ("750 Trade Centre Way, Suite 200, Portage, MI 49002",   "750 Trade Centre Way"),   # Two-word name
     ("4400 S. 26th Street",                                  "4400 S. 26th Street"),    # Numbered street
-    ("Kalamazoo Township Hall",                              None),                     # No street
-    ('50 East "VW" Avenue',                                  None),                     # Quotes stop the street match
+    ("2900  Lake Street, Room B",                            "2900 Lake Street"),       # Double space collapsed
+    # Backup rule: a piece starting with a house number, whatever its street word
+    ("125 S Kalamazoo Mall, City Centre Events Space",       "125 S Kalamazoo Mall"),   # Street word not in the list
+    ("7510 E. Q. Avenue, Scotts, MI 49088",                  "7510 E. Q. Avenue"),      # One-letter name with a period
+    ('50 East "VW" Avenue, Vicksburg, MI 49009',             '50 East "VW" Avenue'),    # Quotes in the name
+    ("427 E. Alcott, Kalamazoo, MI 49001",                   "427 E. Alcott"),          # No street word
+    ("1 Kalamazoo Mall, Kalamazoo, MI 49007",                "1 Kalamazoo Mall"),       # One-digit house number
+    ("5 N. Main St., Vicksburg, MI 49097",                   "5 N. Main St"),           # One digit, street word known
+    # Numbers that aren't a street
+    ("Kalamazoo Township Hall",                              None),                     # No number at all
+    ("Crosstown Community Room, 2nd floor",                  None),                     # Floor number
+    ("Station 2, Community Room",                            None),                     # One digit
+    ("Virtually, Meeting ID: 269 842 700 170 519",           None),                     # Number inside the piece
 ]
 
 # The city line is found after the street, or anywhere if there's no street: (text, expected city, state, zip)
@@ -25,7 +36,10 @@ cityCases = [
     ("201 West Kalamazoo Avenue, Kalamazoo, Michigan",       "Kalamazoo", "MI", None),     # State spelled out, no zip
     ("750 Trade Centre Way, Suite 200, Portage, MI 49002",   "Portage",   "MI", "49002"),  # Suite between street and city
     ("Kalamazoo City Hall, Kalamazoo, MI 49007",             "Kalamazoo", "MI", "49007"),  # No street
+    ("7275 W Main St Kalamazoo MI 49009",                    "Kalamazoo", "MI", "49009"),  # No comma before the state
+    ("123 Main St. Suite 4B Portage MI 49002",               "Portage",   "MI", "49002"),  # No comma, suite before the city
     ("OSHTEMO TOWNSHIP HALL, 7275 WEST MAIN STREET",         None,        None, None),     # No city line
+    ("Oshtemo Township Hall Kalamazoo MI 49009",             None,        None, None),     # No comma and no street, not trusted
 ]
 
 # Everything that isn't the street or the city line is the venue, in order: (text, expected venue)
@@ -36,8 +50,9 @@ venueCases = [
     ("Expo Center, 2900 Lake St, Kalamazoo, MI 49048, Room B", "Expo Center, Room B"),        # After the zip
     ("201 W. Kalamazoo Ave. Kalamazoo, MI 49007 Room 207A",    "Room 207A"),                  # No comma after the zip
     ("750 Trade Centre Way, Suite 200, Portage, MI 49002",     "Suite 200"),                  # A suite isn't a street
+    ("123 Main St. Suite 4B Portage MI 49002",                 "Suite 4B"),                   # Kept apart from a no-comma city
     ("VIRTUAL ZOOM MEETING",                                   "VIRTUAL ZOOM MEETING"),       # No street or city
-    ('50 East "VW" Avenue',                                    '50 East "VW" Avenue'),        # Unmatched street still kept
+    ("Virtually on Microsoft Teams, Meeting ID: 219 248 361",  "Virtually on Microsoft Teams, Meeting ID: 219 248 361"),  # Online, numbers kept
     ("7275 W. Main Street, Kalamazoo, MI 49009",               None),                         # Nothing left over
 ]
 
