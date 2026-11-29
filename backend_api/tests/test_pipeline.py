@@ -7,7 +7,7 @@ from pdf.agenda_pdf import AgendaPdf
 #=====================================================================#
 #============================ Fake sites ==============================#
 
-goodMeeting = Meeting("Good Site Meeting", date(2026, 12, 2), [])
+goodMeeting = Meeting(title="Good Site Meeting", date=date(2026, 12, 2), pdf_links=[])
 
 goodSite = Site("good-site", "Good Township")
 emptySite = Site("empty-site", "Empty Township")
@@ -43,7 +43,7 @@ class FakeFetcher:
 # A meeting a week out with no PDFs, so read_site keeps it and reads nothing
 def upcoming_meeting(committee=None):
     nextWeek = date.today() + timedelta(days=7)
-    return Meeting("Board Meeting", nextWeek, [], committee=committee)
+    return Meeting(title="Board Meeting", date=nextWeek, pdf_links=[], committee=committee)
 
 # Make read_site use a FakeFetcher with these meetings, for this test only
 def use_fake_fetcher(monkeypatch, meetings):
@@ -111,7 +111,7 @@ class TestFillMissingInfo:
     # A crash reading one PDF only loses that meeting's PDF info, so the rest of the site still runs
     def test_survives_crashing_pdf(self, monkeypatch):
         monkeypatch.setattr(AgendaPdf, "meeting_info", crash_reading_pdf)
-        meeting = Meeting("Crashing PDF Meeting", date(2026, 12, 2), ["agenda.pdf"])
+        meeting = Meeting(title="Crashing PDF Meeting", date=date(2026, 12, 2), pdf_links=["agenda.pdf"])
 
         filled = fill_missing_info(meeting)
 

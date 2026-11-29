@@ -24,17 +24,21 @@ class Location:
 #============================= Meeting ==============================#
 # One meeting's info (None means not found yet)
 # Location, time and summary are often filled in later from its PDF
-@dataclass
+@dataclass(kw_only=True)  # Fields must be named when making one, so they can sit in any order
 class Meeting:
+    id: str | None = None       # Same on every run for the same meeting, set by its fetcher
+    version: str | None = None  # Changes when the meeting or its agenda file changes, set by its fetcher
+    municipality: str | None = None
+    committee: str | None = None
+
     title: str
     date: datetime.date | None
-    pdf_links: list[str]
     location: Location | None = None
     time: datetime.time | None = None
     summary: str | None = None
+
+    pdf_links: list[str]
     agenda_packet_url: str | None = None  # The page a reader opens to see the agenda, None until one is posted
-    municipality: str | None = None
-    committee: str | None = None
 
     # True if the meeting has at least one PDF link
     def has_pdfs(self) -> bool:
