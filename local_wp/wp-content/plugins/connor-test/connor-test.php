@@ -1,18 +1,27 @@
-/*
- * Plugin Name:       My Basics Plugin
- * Plugin URI:        https://example.com/plugins/the-basics/
- * Description:       Handle the basics with this plugin.
- * Version:           1.10.3
- * Requires at least: 5.2
- * Requires PHP:      7.2
- * Author:            John Smith
- * Author URI:        https://author.example.com/
- * License:           GPL v2 or later
- * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Update URI:        https://example.com/my-plugin/
- * Text Domain:       my-basics-plugin
- * Domain Path:       /languages
- * Requires Plugins:  my-plugin, yet-another-plugin
+<?php
+/**
+ * Plugin Name:     Connor Test
+ * Plugin URI:      N/A
+ * Description:     PLUGIN DESCRIPTION HERE
+ * Author:          YOUR NAME HERE
+ * Author URI:      N/A
+ * Text Domain:     connor-test
+ * Domain Path:     /languages
+ * Version:         0.1.0
+ *
+ * @package         Connor_Test
  */
 
- 
+
+// Block anything trying to directly access the file
+if (!defined('ABSPATH')) {
+    exit; 
+}
+
+global $wpdb;
+
+function pmn_greeting_shortcode() {
+    return '<p>Welcome to the custom wp plugin!</p>';
+}
+add_shortcode( 'custom_greeting', 'pmn_greeting_shortcode' );
+
