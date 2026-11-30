@@ -93,33 +93,36 @@ call the AI, so they need no key and cost nothing.
 
 ### 1) Fetch the meetings
 
+- **Every site:**
+  - Skips meetings dated before today or more than a year ahead (a year ahead is likely a typo like "2108" for "2018").
+  - Each meeting gets the site's municipality and committee.
+  - Each meeting gets an `id`, a short code for which meeting it is that stays the same on every run, and a `version`, a short code that changes when its info or agenda file changes.
+  - A site that can't be read, or crashes while being read, is marked failed and the other sites still run.
 - **CivicClerk sites** (City of Kalamazoo, Kalamazoo County): uses the CivicClerk API.
   - Only gets meetings from today onward.
   - Only keeps "Agenda" and "Agenda Packet" PDFs.
   - Takes the title, date, time and location from the API. Keeps every meeting, even ones without PDFs yet.
   - Splits the location into street, venue (a hall or room), city, state and zip. Text that isn't the street or the city line goes in the venue.
   - The agenda link opens the meeting's portal page on its Agenda (or the Agenda Packet if there's no Agenda). Meetings with no agenda posted yet get no link.
+  - The `id` comes from the portal and the event's number. The `version` comes from the event's title, start, location, and its agenda files.
 - **Other sites** (Oshtemo Township, ect): reads the webpage and turns each link ending in `.pdf` into a meeting.
-  - Date comes from the link text, otherwise the file name.
+  - Date comes from the link text, otherwise the file name. Undated links are kept for now, since their PDF may have a date.
+  - Asks each kept PDF for its headers only, without downloading it (10 at a time), to get its upload date and a stamp that changes when the file is replaced.
+  - Undated PDFs uploaded more than 30 days ago are skipped as too old to be upcoming.
   - The agenda link is the PDF link itself.
+  - The `id` comes from the PDF link. The `version` comes from the link text and the file's stamp.
   - Doesn't work for sites that load their links/content with JavaScript dynamiclly.
-- **Every site:** each meeting gets the site's municipality and committee.
 
-### 2) Drop meetings out of range
-
-Drops meetings before today or more than a year ahead (a year ahead is likely a typo like "2108" for "2018"). Undated meetings are kept for now, since their PDF may have a date.
-
-### 3) Fill missing info from the PDF
+### 2) Fill missing info from the PDF
 
 - Only reads the first PDF, and only if the meeting is missing a date, time, location or summary.
-- Undated PDFs uploaded more than 30 days ago are skipped as too old to be upcoming.
 - Sends the first 3 pages to the AI for the date, time, location and a summary. Each answer is checked (a real date and time, length limits).
 - If the AI fails, or leaves a field empty, or a field fails its check, manual extraction fills it. Manual extraction only reads page 1 above the first agenda item (e.g. "1. Call to Order").
 - The location from the PDF is the AI's if it found one, otherwise manual extraction's. In both cases it's split into street, venue, city, state and zip, like CivicClerk's does.
 - Only fills empty fields. Never replaces what came from the site.
 - Reads 10 PDFs at a time to keep it fast.
 
-### 4) Drop anything left over
+### 3) Drop anything left over
 
 Drops meetings still without a date, or whose PDF date is out of range.
 
